@@ -1,2 +1,2 @@
 # syntaxerror-hackathon-kbu
-์# nolthawat
+# nolthawat
