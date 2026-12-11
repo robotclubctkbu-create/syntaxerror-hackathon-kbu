@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { STAFF_USERS } from './data';
 
 // ===== ธีมสี (ตามภาพทีม UI) =====
@@ -148,6 +148,141 @@ export function StaffLoginModal({ onClose, onLogin }) {
   );
 }
 
+// ===== ระบบป้ายทะเบียน (กรอกแบบ OTP + จังหวัด) =====
+const PROVINCES = [
+  'กรุงเทพมหานคร', 'กระบี่', 'กาญจนบุรี', 'กาฬสินธุ์', 'กำแพงเพชร', 'ขอนแก่น', 'จันทบุรี', 'ฉะเชิงเทรา',
+  'ชลบุรี', 'ชัยนาท', 'ชัยภูมิ', 'ชุมพร', 'เชียงราย', 'เชียงใหม่', 'ตรัง', 'ตราด', 'ตาก', 'นครนายก',
+  'นครปฐม', 'นครพนม', 'นครราชสีมา', 'นครศรีธรรมราช', 'นครสวรรค์', 'นนทบุรี', 'นราธิวาส', 'น่าน',
+  'บึงกาฬ', 'บุรีรัมย์', 'ปทุมธานี', 'ประจวบคีรีขันธ์', 'ปราจีนบุรี', 'ปัตตานี', 'พระนครศรีอยุธยา',
+  'พะเยา', 'พังงา', 'พัทลุง', 'พิจิตร', 'พิษณุโลก', 'เพชรบุรี', 'เพชรบูรณ์', 'แพร่', 'ภูเก็ต',
+  'มหาสารคาม', 'มุกดาหาร', 'แม่ฮ่องสอน', 'ยโสธร', 'ยะลา', 'ร้อยเอ็ด', 'ระนอง', 'ระยอง', 'ราชบุรี',
+  'ลพบุรี', 'ลำปาง', 'ลำพูน', 'เลย', 'ศรีสะเกษ', 'สกลนคร', 'สงขลา', 'สตูล', 'สมุทรปราการ',
+  'สมุทรสงคราม', 'สมุทรสาคร', 'สระแก้ว', 'สระบุรี', 'สิงห์บุรี', 'สุโขทัย', 'สุพรรณบุรี',
+  'สุราษฎร์ธานี', 'สุรินทร์', 'หนองคาย', 'หนองบัวลำภู', 'อ่างทอง', 'อำนาจเจริญ', 'อุดรธานี',
+  'อุตรดิตถ์', 'อุทัยธานี', 'อุบลราชธานี',
+];
+
+// แยกข้อความที่พิมพ์ → { lead, letters, num } ตามแพทเทิร์นป้ายจริง
+// เลขนำหน้า 0–1 ตัว + อักษรไทย 1–2 ตัว + เลข 1–4 ตัว (เช่น 1กข 1234, กข 1234, ป้ายประมูล 9กก 9 / 1ก 99)
+// คืน null ถ้าพิมพ์ผิดแพทเทิร์น (ช่องจะไม่รับตัวอักษรนั้น)
+export function parsePlate(raw) {
+  const s = String(raw || '').replace(/[\s\-.]/g, '');
+  const m = s.match(/^(\d?)([ก-ฮ]{0,2})(\d{0,4})$/);
+  if (!m) return null;
+  const [, lead, letters, num] = m;
+  // ยังไม่มีอักษรแต่มีเลขท้าย = ผิดแพทเทิร์น (เช่น 12 ก่อนพิมพ์อักษร)
+  if (!letters && num) return null;
+  return { lead, letters, num };
+}
+
+// รูปแบบมาตรฐาน (ใช้เทียบว่าเป็นรถคันเดียวกัน): "1กข 1234 กรุงเทพมหานคร"
+export function formatPlate(p, province) {
+  if (!p || !p.letters || !p.num) return '';
+  return `${p.lead}${p.letters} ${p.num}${province ? ' ' + province : ''}`;
+}
+
+// แยกทะเบียนที่เก็บไว้กลับเป็นส่วนๆ (ใช้ตอนแก้ไข)
+export function splitStoredPlate(stored) {
+  const text = String(stored || '').trim();
+  const province = PROVINCES.find((pv) => text.endsWith(pv)) || '';
+  const head = province ? text.slice(0, -province.length) : text;
+  return { raw: head.replace(/\s/g, ''), province };
+}
+
+// ช่องกรอกทะเบียนแบบ OTP: กล่องล็อกตำแหน่ง เพิ่ม/ลดตามแพทเทิร์นอัตโนมัติ
+export function PlateInput({ raw, onRaw, autoFocus }) {
+  const p = parsePlate(raw) || { lead: '', letters: '', num: '' };
+  const box = (ch, kind, key, optional) => (
+    <span
+      key={key}
+      style={{
+        width: '34px',
+        height: '46px',
+        borderRadius: '10px',
+        display: 'grid',
+        placeItems: 'center',
+        fontSize: '22px',
+        fontWeight: 800,
+        color: UI.navy,
+        background: ch ? '#fff' : UI.cream,
+        border: `2px ${ch ? 'solid' : optional ? 'dashed' : 'solid'} ${ch ? UI.navy : kind === 'letter' ? '#FDBA74' : UI.line}`,
+      }}
+    >
+      {ch || ''}
+    </span>
+  );
+  // จำนวนกล่อง: เลขนำหน้า 1 (เส้นประ = ไม่บังคับ), อักษร 2 (ตัวที่ 2 ไม่บังคับ), เลขท้าย 4 (เพิ่มลดได้)
+  const leadBox = box(p.lead, 'num', 'l0', true);
+  const letterBoxes = [0, 1].map((i) => box(p.letters[i], 'letter', 'a' + i, i === 1));
+  const numBoxes = [0, 1, 2, 3].map((i) => box(p.num[i], 'num', 'n' + i, i > 0));
+
+  return (
+    <label style={{ position: 'relative', display: 'block', cursor: 'text' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }} aria-hidden="true">
+        {leadBox}
+        <span style={{ width: '4px' }} />
+        {letterBoxes}
+        <span style={{ width: '10px', textAlign: 'center', fontWeight: 800, color: UI.gray }}>–</span>
+        {numBoxes}
+      </div>
+      {/* ช่องกรอกจริง (มองไม่เห็น) รับคีย์บอร์ดมือถือ */}
+      <input
+        value={raw}
+        onChange={(e) => {
+          const v = e.target.value.replace(/[\s\-.]/g, '');
+          if (v === '' || parsePlate(v)) onRaw(v);
+        }}
+        autoFocus={autoFocus}
+        autoComplete="off"
+        aria-label="เลขทะเบียนรถ เช่น 1กข1234"
+        style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', fontSize: '16px' }}
+      />
+      <div style={{ fontSize: '12px', color: UI.gray, marginTop: '6px' }}>
+        พิมพ์ต่อกันได้เลย เช่น 1กข1234 · กล่องเส้นประ = ไม่บังคับ (ป้ายเก่า/ป้ายประมูล)
+      </div>
+    </label>
+  );
+}
+
+// ปุ่มเลือกจังหวัด: เลื่อนหาหรือพิมพ์ค้นหาเพื่อกรอง
+export function ProvincePicker({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const list = PROVINCES.filter((p) => p.includes(q.trim()));
+
+  return (
+    <div style={{ display: 'grid', gap: '6px' }}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        style={{ ...inputStyle, textAlign: 'left', display: 'flex', justifyContent: 'space-between', cursor: 'pointer', color: value ? UI.navy : UI.gray }}
+      >
+        <span>{value || 'เลือกจังหวัดทะเบียนรถ'}</span>
+        <span>{open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <div style={{ border: `2px solid ${UI.navy}`, borderRadius: '12px', background: '#fff', padding: '8px', display: 'grid', gap: '6px' }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 พิมพ์ค้นหาจังหวัด" autoFocus style={{ ...inputStyle, border: `1px solid ${UI.line}`, padding: '10px 12px' }} />
+          <div style={{ maxHeight: '200px', overflowY: 'auto', display: 'grid' }}>
+            {list.length === 0 && <div style={{ padding: '10px', color: UI.gray, fontSize: '14px' }}>ไม่พบจังหวัด</div>}
+            {list.map((p) => (
+              <button
+                type="button"
+                key={p}
+                onClick={() => { onChange(p); setOpen(false); setQ(''); }}
+                style={{ textAlign: 'left', padding: '10px 12px', border: 'none', borderRadius: '8px', background: p === value ? '#FFF1E6' : 'transparent', color: UI.navy, fontSize: '15px', fontWeight: p === value ? 800 : 500, cursor: 'pointer' }}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ===== ผังช่องจอด: สร้างจาก "จำนวนคัน" + จำทะเบียนรายช่อง =====
 // Database เก็บแค่ total/occupied ต่อโซน และทะเบียนอยู่ใน parking_logs (ไม่ได้ผูกกับช่อง)
 // จึงจัดลำดับช่องแบบคงที่ (seed จากรหัสโซน) แล้วระบาย occupied ช่องแรกเป็น "ไม่ว่าง"
@@ -257,12 +392,12 @@ function Slot({ slot, showPlate, onClick }) {
 const freeOf = (f) => f.total - f.occupied;
 
 // ===== ส่วนกลาง: เลือกชั้น + ผังช่องจอด (ใช้ทั้งหน้านักศึกษาและเจ้าหน้าที่) =====
-function FloorBoard({ floors, selected, onSelect, slots, showPlate = false, editMode = false, onToggleEdit, onSlotClick }) {
+function FloorBoard({ floors, selected, onSelect, slots, showPlate = false, onSlotClick }) {
   const half = Math.ceil(slots.length / 2);
   const left = slots.slice(0, half);
   const right = slots.slice(half);
   const rows = Math.max(left.length, right.length);
-  const clickFor = (s) => (editMode && onSlotClick ? () => onSlotClick(s) : undefined);
+  const clickFor = (s) => (onSlotClick ? () => onSlotClick(s) : undefined);
 
   return (
     <>
@@ -313,17 +448,8 @@ function FloorBoard({ floors, selected, onSelect, slots, showPlate = false, edit
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '13px', fontWeight: 700, color: UI.gray, border: `1px solid ${UI.line}`, background: '#F6F7F9', borderRadius: '8px', padding: '4px 10px' }}>
-              {editMode ? 'โหมดแก้ไข: แตะช่องเพื่อแก้' : 'โหมดดูที่ว่าง (View-Only)'}
+              {onSlotClick ? '✏️ แตะช่องเพื่อแก้ไข / ลบ' : 'โหมดดูที่ว่าง (View-Only)'}
             </span>
-            {onToggleEdit && (
-              <button
-                onClick={onToggleEdit}
-                aria-pressed={editMode}
-                style={{ fontSize: '13px', fontWeight: 800, color: UI.navy, background: editMode ? '#fff' : UI.yellow, border: `2px solid ${UI.navy}`, borderRadius: '8px', padding: '3px 10px', cursor: 'pointer', fontFamily: UI.font }}
-              >
-                {editMode ? '✓ เสร็จสิ้น' : '✏️ แก้ไขสถานะ'}
-              </button>
-            )}
           </div>
           <div style={{ display: 'flex', gap: '12px', fontSize: '13px', fontWeight: 800 }}>
             <span style={{ color: UI.free }}>✓ ว่าง</span>
@@ -414,20 +540,63 @@ export function OverviewPage({ floors, isLiveDb, onOpenStaff, onBack, logs = [],
   );
 }
 
-export function QrFloorPage({ floor, onSubmitParking, onBackOverview }) {
-  const [plate, setPlate] = useState('');
-  const [type, setType] = useState('รถยนต์');
+// ===== หน้าสแกน QR: บันทึกเข้า-ออก (มือถือ) =====
+// จำทะเบียนล่าสุดไว้ในเครื่อง (localStorage) สแกนครั้งหน้าขึ้นข้อมูลเดิมทันที
+// กันจองซ้ำ: ถ้ารถคันนี้ยังจอดอยู่ (ชั้นไหนก็ได้) จะมีแค่ปุ่ม "แจ้งนำรถออก"
+const CAR_CACHE_KEY = 'kbu_parking_last_car';
+
+function readCarCache() {
+  try {
+    return JSON.parse(localStorage.getItem(CAR_CACHE_KEY)) || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCarCache(data) {
+  try {
+    localStorage.setItem(CAR_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // เบราว์เซอร์บางตัวปิด localStorage ได้ — ข้ามไป
+  }
+}
+
+export function QrFloorPage({ floor, onSubmitParking, onBackOverview, onCheckCar }) {
+  const cached = readCarCache();
+  const [raw, setRaw] = useState(cached ? cached.raw : '');
+  const [province, setProvince] = useState(cached ? cached.province : '');
+  // สถานะรถ: { parked: true/false, floorName } (เริ่มจาก cache แล้วยืนยันกับ DB)
+  const [carStatus, setCarStatus] = useState(cached && cached.status ? cached.status : null);
+  const [checking, setChecking] = useState(false);
   const [msg, setMsg] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // ต้องมีทั้งทะเบียนและจังหวัด จึงนับเป็นรถ 1 คัน
+  const plate = province ? formatPlate(parsePlate(raw), province) : '';
+
+  // ตรวจสถานะล่าสุดของรถคันนี้จาก Supabase ทุกครั้งที่ทะเบียน/จังหวัดครบ
+  useEffect(() => {
+    let alive = true;
+    if (!plate || !onCheckCar) {
+      setCarStatus(null);
+      return undefined;
+    }
+    setChecking(true);
+    onCheckCar(plate).then((st) => {
+      if (!alive) return;
+      setChecking(false);
+      setCarStatus(st);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [plate, onCheckCar]);
+
   if (!floor) {
     return (
-      <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '18px', display: 'grid', gap: '12px' }}>
-        <strong style={{ fontSize: '15px' }}>ไม่พบรหัสชั้นจาก QR Code</strong>
-        <button
-          onClick={onBackOverview}
-          style={{ background: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '12px', padding: '12px', fontWeight: '700', cursor: 'pointer' }}
-        >
+      <div style={{ ...card, padding: '18px', display: 'grid', gap: '12px' }}>
+        <strong style={{ fontSize: '17px' }}>ไม่พบรหัสชั้นจาก QR Code</strong>
+        <button onClick={onBackOverview} style={{ ...card, boxShadow: `3px 3px 0 ${UI.navy}`, background: UI.yellow, padding: '12px', fontWeight: 800, color: UI.navy, cursor: 'pointer' }}>
           ไปหน้าเว็บรวม
         </button>
       </div>
@@ -436,114 +605,120 @@ export function QrFloorPage({ floor, onSubmitParking, onBackOverview }) {
 
   const free = floor.total - floor.occupied;
   const full = free <= 0;
+  const parked = carStatus && carStatus.parked;
 
   const handleClick = async (action) => {
     if (submitting) return;
+    if (!plate) {
+      setMsg({ ok: false, text: 'กรุณากรอกทะเบียนให้ครบ และเลือกจังหวัด' });
+      return;
+    }
     setSubmitting(true);
-    const res = await onSubmitParking({ floorId: floor.id, plate, type, action });
+    const res = await onSubmitParking({ floorId: floor.id, plate, type: 'รถยนต์', action });
     setSubmitting(false);
-
     if (res.error) {
       setMsg({ ok: false, text: res.error });
       return;
     }
+    const status = action === 'IN' ? { parked: true, floorName: floor.name } : { parked: false };
+    setCarStatus(status);
+    writeCarCache({ raw, province, status, time: Date.now() });
     setMsg({ ok: true, text: res.text });
-    setPlate('');
   };
 
+  // จำทะเบียน/จังหวัดที่พิมพ์ไว้ทันที (สแกนใหม่ไม่ต้องพิมพ์ซ้ำ)
+  const updateRaw = (v) => {
+    setRaw(v);
+    setMsg(null);
+    writeCarCache({ ...readCarCache(), raw: v, province, status: null });
+  };
+  const updateProvince = (p) => {
+    setProvince(p);
+    setMsg(null);
+    writeCarCache({ ...readCarCache(), raw, province: p, status: null });
+  };
+
+  const bigBtn = (bg, fg) => ({ ...card, boxShadow: `3px 3px 0 ${UI.navy}`, background: bg, color: fg, padding: '15px', fontWeight: 800, fontSize: '17px', cursor: 'pointer', fontFamily: UI.font });
+
   return (
-    <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '16px', display: 'grid', gap: '14px' }}>
+    <div style={{ ...card, padding: '16px', display: 'grid', gap: '14px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-        <span style={{ fontSize: '11px', fontWeight: '800', background: '#eff6ff', color: '#1d4ed8', padding: '5px 10px', borderRadius: '999px' }}>
-          QR เฉพาะชั้น: {floor.id}
+        <span style={{ fontSize: '13px', fontWeight: 800, background: '#FFF1E6', color: UI.orange, padding: '5px 10px', borderRadius: '999px' }}>
+          QR ประจำชั้น {floor.name}
         </span>
-        <button
-          onClick={onBackOverview}
-          style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '9px', padding: '6px 10px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
-        >
+        <button onClick={onBackOverview} style={{ background: '#fff', border: `2px solid ${UI.navy}`, borderRadius: '10px', padding: '6px 10px', fontSize: '13px', fontWeight: 700, color: UI.navy, cursor: 'pointer' }}>
           ดูเว็บรวม
         </button>
       </div>
 
       <div>
-        <h2 style={{ margin: 0, fontSize: '20px' }}>{floor.name}</h2>
-        <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{floor.sub_label}</div>
-        <div style={{ fontSize: '15px', marginTop: '8px', fontWeight: '800', color: full ? '#dc2626' : '#16a34a' }}>
-          {full ? 'ที่จอดเต็มแล้ว' : `ว่าง ${free} ที่ จากทั้งหมด ${floor.total} ที่`}
+        <h2 style={{ margin: 0, fontSize: '26px', color: UI.navy }}>{floor.name}</h2>
+        <div style={{ fontSize: '14px', color: UI.gray }}>{floor.sub_label}</div>
+        <div style={{ fontSize: '17px', marginTop: '6px', fontWeight: 800, color: full ? UI.busy : UI.free }}>
+          {full ? '🚗 ที่จอดเต็มแล้ว' : `✓ ว่าง ${free} ที่ จากทั้งหมด ${floor.total} ที่`}
         </div>
       </div>
 
-      <label style={{ fontSize: '13px', fontWeight: '700', display: 'grid', gap: '6px' }}>
-        ประเภทยานพาหนะ
-        <select
-          value={type}
-          onChange={(e) => setType(e.target.value)}
-          style={{ padding: '12px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '15px', background: '#ffffff' }}
-        >
-          <option value="รถยนต์">รถยนต์</option>
-          <option value="มอเตอร์ไซค์">มอเตอร์ไซค์</option>
-        </select>
-      </label>
-
-      <label style={{ fontSize: '13px', fontWeight: '700', display: 'grid', gap: '6px' }}>
-        เลขทะเบียนรถ
-        <input
-          type="text"
-          placeholder="เช่น 1กข 4521"
-          value={plate}
-          onChange={(e) => setPlate(e.target.value)}
-          style={{ padding: '12px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '16px' }}
-        />
-      </label>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '8px' }}>
-        <button
-          disabled={full || submitting}
-          onClick={() => handleClick('IN')}
-          style={{ background: full ? '#94a3b8' : '#16a34a', color: '#ffffff', border: 'none', borderRadius: '12px', padding: '13px', fontWeight: '800', fontSize: '15px', cursor: full ? 'not-allowed' : 'pointer' }}
-        >
-          {submitting ? 'กำลังบันทึก...' : 'ยืนยันเข้าจอด'}
-        </button>
-        <button
-          disabled={submitting}
-          onClick={() => handleClick('OUT')}
-          style={{ background: '#ea580c', color: '#ffffff', border: 'none', borderRadius: '12px', padding: '13px', fontWeight: '800', fontSize: '15px', cursor: 'pointer' }}
-        >
-          {submitting ? 'กำลังบันทึก...' : 'แจ้งนำรถออก'}
-        </button>
+      <div style={{ display: 'grid', gap: '8px' }}>
+        <strong style={{ fontSize: '15px', color: UI.navy }}>เลขทะเบียนรถ</strong>
+        <PlateInput raw={raw} onRaw={updateRaw} autoFocus={!raw} />
       </div>
 
+      <div style={{ display: 'grid', gap: '8px' }}>
+        <strong style={{ fontSize: '15px', color: UI.navy }}>จังหวัด</strong>
+        <ProvincePicker value={province} onChange={updateProvince} />
+      </div>
+
+      {/* สถานะรถคันนี้ (จาก cache + ตรวจกับ DB) */}
+      {plate && (
+        <div style={{ borderRadius: '12px', padding: '10px 12px', fontSize: '15px', fontWeight: 700, background: parked ? UI.busyBg : UI.freeBg, color: parked ? '#BE123C' : UI.free, border: `2px solid ${parked ? UI.busy : UI.freeFill}` }}>
+          {checking ? '⏳ กำลังตรวจสอบสถานะรถ...' : parked ? `🚗 ${plate} จอดอยู่ที่ ${carStatus.floorName || 'อาคารนี้'}` : carStatus ? `✓ ${plate} ยังไม่ได้จอดในอาคาร` : `⚠️ ตรวจสอบสถานะ ${plate} ไม่ได้ (ยังไม่เชื่อมต่อฐานข้อมูล)`}
+        </div>
+      )}
+
+      {/* รถจอดอยู่แล้ว → มีแค่ปุ่มนำรถออก | ยังไม่จอด → มีแค่ปุ่มเข้าจอด */}
+      {parked ? (
+        <button disabled={submitting || checking} onClick={() => handleClick('OUT')} style={bigBtn(UI.busy, '#fff')}>
+          {submitting ? 'กำลังบันทึก...' : '🚗 แจ้งนำรถออก'}
+        </button>
+      ) : (
+        <button disabled={full || submitting || checking} onClick={() => handleClick('IN')} style={{ ...bigBtn(full ? UI.line : UI.yellow, UI.navy), cursor: full ? 'not-allowed' : 'pointer' }}>
+          {submitting ? 'กำลังบันทึก...' : '✓ ยืนยันเข้าจอด'}
+        </button>
+      )}
+
       {msg && (
-        <div style={{ padding: '11px 12px', borderRadius: '12px', fontSize: '13px', fontWeight: '700', background: msg.ok ? '#dcfce7' : '#fee2e2', color: msg.ok ? '#15803d' : '#b91c1c' }}>
-          {msg.text}
+        <div role="status" style={{ padding: '11px 12px', borderRadius: '12px', fontSize: '14px', fontWeight: 700, background: msg.ok ? UI.freeBg : UI.busyBg, color: msg.ok ? UI.free : '#BE123C' }}>
+          {msg.ok ? '✓ ' : '⚠️ '}{msg.text}
         </div>
       )}
     </div>
   );
 }
 
-
-
 // ===== ป๊อปอัปแก้ไขช่องจอด (เจ้าหน้าที่) =====
 function SlotEditModal({ slot, busyWork, onClose, onSavePlate, onDelete, onAdd }) {
-  const [plate, setPlate] = useState(slot.plate || '');
-  const clean = plate.trim().toUpperCase();
+  const init = splitStoredPlate(slot.plate);
+  const [raw, setRaw] = useState(parsePlate(init.raw) ? init.raw : '');
+  const [province, setProvince] = useState(init.province);
+  // ต้องมีทั้งทะเบียนและจังหวัด จึงนับเป็นรถ 1 คัน
+  const plate = province ? formatPlate(parsePlate(raw), province) : '';
   const btn = { ...card, boxShadow: `3px 3px 0 ${UI.navy}`, padding: '12px', fontSize: '15px', fontWeight: 800, color: UI.navy, cursor: busyWork ? 'wait' : 'pointer', fontFamily: UI.font };
 
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(30,42,58,0.55)', display: 'grid', placeItems: 'center', padding: '16px' }}>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(30,42,58,0.55)', display: 'grid', placeItems: 'center', padding: '16px', overflowY: 'auto' }}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`แก้ไขช่อง ${slot.code}`}
         onClick={(e) => e.stopPropagation()}
-        style={{ ...card, boxShadow: `6px 6px 0 ${UI.orange}`, width: '100%', maxWidth: '400px', padding: '16px', display: 'grid', gap: '12px', fontFamily: UI.font, textAlign: 'left' }}
+        style={{ ...card, boxShadow: `6px 6px 0 ${UI.orange}`, width: '100%', maxWidth: '420px', padding: '16px', display: 'grid', gap: '12px', fontFamily: UI.font, textAlign: 'left' }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ flex: 1 }}>
             <strong style={{ fontSize: '20px', color: UI.navy, display: 'block' }}>ช่องจอด {slot.code}</strong>
             <span style={{ fontSize: '14px', fontWeight: 700, color: slot.busy ? UI.busy : UI.free }}>
-              สถานะ: {slot.busy ? '🚗 ไม่ว่าง' : '✓ ว่าง'}
+              สถานะ: {slot.busy ? `🚗 ไม่ว่าง · ${slot.plate || 'ไม่ระบุทะเบียน'}` : '✓ ว่าง'}
             </span>
           </div>
           <button onClick={onClose} aria-label="ปิด" style={{ ...card, boxShadow: 'none', borderRadius: '10px', width: '38px', height: '38px', fontSize: '18px', fontWeight: 800, color: UI.navy, cursor: 'pointer' }}>
@@ -551,14 +726,13 @@ function SlotEditModal({ slot, busyWork, onClose, onSavePlate, onDelete, onAdd }
           </button>
         </div>
 
-        <label style={{ display: 'grid', gap: '6px', fontSize: '14px', fontWeight: 700, color: UI.navy }}>
-          เลขทะเบียนรถ (ตามจริง)
-          <input value={plate} onChange={(e) => setPlate(e.target.value)} placeholder="เช่น 1กข 4521" style={inputStyle} autoFocus />
-        </label>
+        <strong style={{ fontSize: '14px', color: UI.navy }}>เลขทะเบียนรถ (ตามจริง)</strong>
+        <PlateInput raw={raw} onRaw={setRaw} />
+        <ProvincePicker value={province} onChange={setProvince} />
 
         {slot.busy ? (
           <>
-            <button disabled={busyWork || !clean} onClick={() => onSavePlate(clean)} style={{ ...btn, background: UI.yellow, opacity: clean ? 1 : 0.6 }}>
+            <button disabled={busyWork || !plate} onClick={() => onSavePlate(plate)} style={{ ...btn, background: UI.yellow, opacity: plate ? 1 : 0.6 }}>
               ✏️ บันทึกทะเบียนที่แก้ไข
             </button>
             <button disabled={busyWork} onClick={onDelete} style={{ ...btn, background: UI.busyBg, color: '#BE123C', borderColor: UI.busy, boxShadow: `3px 3px 0 ${UI.busy}` }}>
@@ -566,7 +740,7 @@ function SlotEditModal({ slot, busyWork, onClose, onSavePlate, onDelete, onAdd }
             </button>
           </>
         ) : (
-          <button disabled={busyWork || !clean} onClick={() => onAdd(clean)} style={{ ...btn, background: UI.yellow, opacity: clean ? 1 : 0.6 }}>
+          <button disabled={busyWork || !plate} onClick={() => onAdd(plate)} style={{ ...btn, background: UI.yellow, opacity: plate ? 1 : 0.6 }}>
             🚗 บันทึกว่ามีรถจอดช่องนี้
           </button>
         )}
@@ -575,12 +749,10 @@ function SlotEditModal({ slot, busyWork, onClose, onSavePlate, onDelete, onAdd }
     </div>
   );
 }
-
 // ===== หน้าระบบปฏิบัติการเจ้าหน้าที่ =====
 // (ล็อกอินผ่าน StaffLoginModal แล้วจึงเข้ามาหน้านี้)
 export function StaffPage({ staff, onLogout, floors = [], logs = [], slotMap = {}, onSlotMapChange, onSubmitParking, onEditPlate, onToast, onRequestLogin }) {
   const [selectedId, setSelectedId] = useState(null);
-  const [editMode, setEditMode] = useState(false);
   const [editing, setEditing] = useState(null);
   const [busyWork, setBusyWork] = useState(false);
 
@@ -622,7 +794,8 @@ export function StaffPage({ staff, onLogout, floors = [], logs = [], slotMap = {
     setBusyWork(true);
     const before = slots;
     onSlotMapChange(selected.id, replaceSlot(editing.code, { busy: false, plate: null, logId: null }));
-    const res = await onSubmitParking({ floorId: selected.id, plate: editing.plate || editing.code, type: 'รถยนต์', action: 'OUT' });
+    // force: เจ้าหน้าที่ลบได้แม้ไม่รู้ทะเบียน (ข้ามการตรวจว่ารถจอดอยู่จริง)
+    const res = await onSubmitParking({ floorId: selected.id, plate: editing.plate || `ไม่ระบุ (${editing.code})`, type: 'รถยนต์', action: 'OUT', force: true });
     setBusyWork(false);
     if (res && res.error) {
       onSlotMapChange(selected.id, before);
@@ -680,8 +853,6 @@ export function StaffPage({ staff, onLogout, floors = [], logs = [], slotMap = {
           onSelect={setSelectedId}
           slots={slots}
           showPlate
-          editMode={editMode}
-          onToggleEdit={() => setEditMode((v) => !v)}
           onSlotClick={setEditing}
         />
       )}
