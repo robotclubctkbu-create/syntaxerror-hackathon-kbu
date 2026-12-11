@@ -44,26 +44,76 @@ export function LandingPage({ onEnter, onOpenStaff }) {
         </span>
       </div>
 
-      <div style={{ ...card, width: '100%', maxWidth: '300px', padding: '14px', background: '#FFF8EE' }}>
-        <svg viewBox="0 0 260 170" width="100%" role="img" aria-label="ภาพอาคารจอดรถ">
-          <rect x="60" y="30" width="120" height="120" rx="10" fill="#fff" stroke={UI.navy} strokeWidth="4" />
-          <rect x="70" y="12" width="100" height="26" rx="8" fill={UI.orange} stroke={UI.navy} strokeWidth="3" />
-          <text x="120" y="30" textAnchor="middle" fontSize="14" fontWeight="700" fill="#fff" fontFamily="Kanit, sans-serif">Parking</text>
-          {[52, 76, 100].map((y) => (
+      <div style={{ ...card, width: '100%', maxWidth: '320px', padding: 0, overflow: 'hidden' }}>
+        {/* ภาพประกอบอาคาร (Inline SVG ไล่สี + เมฆจาง ไม่ต้องลงไลบรารี) */}
+        <svg viewBox="0 0 300 210" width="100%" role="img" aria-label="ภาพอาคารจอดรถ" style={{ display: 'block' }}>
+          <defs>
+            <linearGradient id="kbuSky" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#FFF6E9" />
+              <stop offset="55%" stopColor="#FFFBF5" />
+              <stop offset="100%" stopColor="#FDE7D0" />
+            </linearGradient>
+            <linearGradient id="kbuBuilding" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="100%" stopColor="#EEF2F6" />
+            </linearGradient>
+            <linearGradient id="kbuCar" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#F97316" />
+              <stop offset="100%" stopColor={UI.orange} />
+            </linearGradient>
+          </defs>
+
+          {/* ท้องฟ้าไล่สี + พระอาทิตย์ + เมฆจางๆ */}
+          <rect width="300" height="210" fill="url(#kbuSky)" />
+          <circle cx="250" cy="38" r="11" fill={UI.yellow} stroke={UI.navy} strokeWidth="2" />
+          <g fill="#FFD9B0" opacity="0.75">
+            <rect x="22" y="52" width="46" height="10" rx="5" />
+            <rect x="34" y="44" width="22" height="10" rx="5" />
+          </g>
+          <g fill="#FFD9B0" opacity="0.6">
+            <rect x="228" y="66" width="52" height="10" rx="5" />
+            <rect x="242" y="58" width="24" height="10" rx="5" />
+          </g>
+
+          {/* อาคารจอดรถ (สูงขึ้น 4 ชั้น) */}
+          <rect x="96" y="40" width="112" height="138" rx="12" fill="url(#kbuBuilding)" stroke={UI.navy} strokeWidth="3.5" />
+          <rect x="108" y="22" width="88" height="26" rx="8" fill={UI.orange} stroke={UI.navy} strokeWidth="3" />
+          <text x="152" y="40" textAnchor="middle" fontSize="14" fontWeight="700" fill="#fff" fontFamily="Kanit, sans-serif">Parking</text>
+          {[60, 82, 104, 126].map((y, i) => (
             <g key={y}>
-              <rect x="74" y={y} width="92" height="16" rx="4" fill="#fff" stroke={UI.navy} strokeWidth="2" />
-              <circle cx="86" cy={y + 8} r="3.5" fill={UI.freeFill} />
-              <circle cx="98" cy={y + 8} r="3.5" fill={UI.busy} />
-              <rect x="110" y={y + 5} width="46" height="6" rx="3" fill="#FDBA74" />
+              <rect x="108" y={y} width="88" height="16" rx="4" fill="#fff" stroke={UI.navy} strokeWidth="2" />
+              <circle cx="119" cy={y + 8} r="3.2" fill={i % 2 ? UI.busy : UI.freeFill} />
+              <circle cx="130" cy={y + 8} r="3.2" fill={i % 2 ? UI.freeFill : '#B8C0CC'} />
+              <circle cx="141" cy={y + 8} r="3.2" fill={UI.freeFill} />
+              <rect x="150" y={y + 5} width="38" height="6" rx="3" fill="#FDBA74" />
             </g>
           ))}
-          <rect x="102" y="122" width="36" height="28" rx="4" fill={UI.navy} />
-          <rect x="108" y="127" width="24" height="7" rx="2" fill={UI.freeFill} />
-          <rect x="20" y="150" width="220" height="10" rx="5" fill={UI.navy} />
-          <rect x="22" y="124" width="46" height="18" rx="6" fill={UI.orange} stroke={UI.navy} strokeWidth="2.5" />
-          <circle cx="32" cy="144" r="5" fill={UI.navy} />
-          <circle cx="58" cy="144" r="5" fill={UI.navy} />
-          <circle cx="218" cy="26" r="9" fill={UI.yellow} stroke={UI.navy} strokeWidth="2" />
+          {/* ประตูทางเข้า */}
+          <rect x="134" y="148" width="36" height="30" rx="5" fill={UI.navy} />
+          <rect x="140" y="153" width="24" height="7" rx="2" fill={UI.freeFill} />
+          <text x="152" y="159" textAnchor="middle" fontSize="5.5" fontWeight="700" fill="#fff" fontFamily="Kanit, sans-serif">OPEN</text>
+
+          {/* ถนน + เส้นประกลางถนน */}
+          <rect x="14" y="178" width="272" height="14" rx="7" fill={UI.navy} />
+          {[30, 70, 110, 190, 230, 262].map((x) => (
+            <rect key={x} x={x} y="183.5" width="18" height="3" rx="1.5" fill={UI.yellow} />
+          ))}
+
+          {/* รถยนต์ */}
+          <g>
+            <path d="M26 168 L26 158 Q26 152 32 151 L42 150 L50 141 Q53 138 58 138 L76 138 Q81 138 84 142 L90 150 L96 151 Q102 152 102 158 L102 168 Z" fill="url(#kbuCar)" stroke={UI.navy} strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M53 149 L58 143 Q59 142 61 142 L67 142 L67 149 Z" fill="#DBEAFE" stroke={UI.navy} strokeWidth="1.6" />
+            <path d="M71 149 L71 142 L77 142 Q79 142 80 143 L85 149 Z" fill="#DBEAFE" stroke={UI.navy} strokeWidth="1.6" />
+            <rect x="96" y="154" width="5" height="4" rx="1.5" fill="#FEF08A" />
+            <circle cx="44" cy="170" r="8" fill={UI.navy} />
+            <circle cx="44" cy="170" r="3" fill="#CBD5E1" />
+            <circle cx="86" cy="170" r="8" fill={UI.navy} />
+            <circle cx="86" cy="170" r="3" fill="#CBD5E1" />
+            <g stroke={UI.orange} strokeWidth="2" strokeLinecap="round" opacity="0.7">
+              <line x1="8" y1="152" x2="18" y2="152" />
+              <line x1="12" y1="160" x2="20" y2="160" />
+            </g>
+          </g>
         </svg>
       </div>
 
@@ -182,127 +232,135 @@ export function splitStoredPlate(stored) {
   return { raw: head.replace(/\s/g, ''), province };
 }
 
-// ช่องกรอกทะเบียนแบบ OTP: 7 ช่อง เส้นทึบทุกช่อง พิมพ์แล้วเลื่อนไปช่องถัดไปทีละช่อง
-// คลิกช่องไหนเคอร์เซอร์จะไปช่องนั้น แก้/ลบจากตรงนั้นได้ (Backspace ที่ช่องว่างจะถอยกลับ 1 ช่อง)
+// ช่องกรอกทะเบียนแบบ OTP: หน้าตา 7 ช่อง แต่ใช้ช่องกรอกจริง "ช่องเดียว" ซ่อนอยู่ด้านหลัง
+// → คีย์บอร์ดมือถือไม่สลับกลับเป็นตัวอักษรทุกครั้งที่ขยับช่อง พิมพ์ต่อเนื่องได้
+// แตะช่องไหนเคอร์เซอร์ไปช่องนั้น พิมพ์ทับตัวเดิม / Backspace ลบตามปกติ
 // พิมพ์อักษรก่อนก็ได้ (ป้ายเก่า/ป้ายประมูล เช่น กข99) ระบบตรวจรูปแบบรวมด้วย parsePlate
 const PLATE_CELLS = 7;
-const isPlateChar = (c) => /^[0-9ก-ฮ]$/.test(c);
+const cleanPlateText = (s) => [...String(s || '')].filter((c) => /^[0-9ก-ฮ]$/.test(c)).join('').slice(0, PLATE_CELLS);
 
 export function PlateInput({ raw, onRaw, autoFocus }) {
-  const [cells, setCells] = useState(() => {
-    const a = Array(PLATE_CELLS).fill('');
-    [...String(raw || '')].filter(isPlateChar).slice(0, PLATE_CELLS).forEach((c, i) => { a[i] = c; });
-    return a;
-  });
-  const [focusIdx, setFocusIdx] = useState(-1);
-  const refs = useRef([]);
+  const value = cleanPlateText(raw);
+  const inputRef = useRef(null);
+  const boxRefs = useRef([]);
+  const caretAfter = useRef(null);
+  const [caret, setCaret] = useState(-1); // ช่องที่กำลังกรอก (-1 = ไม่ได้โฟกัส)
 
-  // เปิดมาแล้วโฟกัสช่องที่ 1 เสมอ
+  const readCaret = () => {
+    const el = inputRef.current;
+    if (!el || document.activeElement !== el) return setCaret(-1);
+    setCaret(Math.min(el.selectionStart ?? value.length, PLATE_CELLS - 1));
+  };
+
+  // ย้ายเคอร์เซอร์หลังพิมพ์ทับ (ต้องรอ React อัปเดตค่าก่อน)
   useEffect(() => {
-    if (autoFocus && refs.current[0]) refs.current[0].focus();
+    const el = inputRef.current;
+    if (el && caretAfter.current !== null && document.activeElement === el) {
+      el.setSelectionRange(caretAfter.current, caretAfter.current);
+      caretAfter.current = null;
+      readCaret();
+    }
+  });
+
+  useEffect(() => {
+    if (autoFocus && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.setSelectionRange(0, 0);
+      setCaret(0);
+    }
   }, [autoFocus]);
 
-  const focusAt = (i) => {
-    const el = refs.current[Math.max(0, Math.min(PLATE_CELLS - 1, i))];
-    if (el) {
+  const handleChange = (e) => {
+    const el = e.target;
+    let next = cleanPlateText(el.value);
+    const pos = el.selectionStart ?? next.length;
+    // พิมพ์เพิ่ม 1 ตัวกลางข้อความ = พิมพ์ทับตัวเดิมในช่องนั้น (แบบ OTP)
+    if (el.value.length === value.length + 1 && pos <= value.length) {
+      next = cleanPlateText(value.slice(0, pos - 1) + el.value[pos - 1] + value.slice(pos));
+    }
+    caretAfter.current = Math.min(pos, next.length);
+    onRaw(next);
+  };
+
+  // แตะที่กล่องไหน → วางเคอร์เซอร์ที่ช่องนั้น (ไม่เกินตัวสุดท้ายที่มี)
+  const handlePointerUp = (e) => {
+    const idx = boxRefs.current.findIndex((b) => {
+      if (!b) return false;
+      const rc = b.getBoundingClientRect();
+      return e.clientX >= rc.left - 3 && e.clientX <= rc.right + 3;
+    });
+    const el = inputRef.current;
+    if (!el) return;
+    const pos = Math.min(idx < 0 ? value.length : idx, value.length);
+    requestAnimationFrame(() => {
       el.focus();
-      el.select();
-    }
+      el.setSelectionRange(pos, pos);
+      readCaret();
+    });
   };
 
-  const commit = (next) => {
-    setCells(next);
-    onRaw(next.join(''));
-  };
-
-  const handleChange = (i, value) => {
-    const chars = [...value].filter(isPlateChar);
-    const next = [...cells];
-    if (chars.length === 0) {
-      next[i] = '';
-      commit(next);
-      return;
-    }
-    // พิมพ์ทับตัวเดิม → ใช้ตัวใหม่ | วางหลายตัว → ใส่ต่อจากช่องนี้ไปเรื่อยๆ
-    const typed = chars.length > 1 && cells[i] && chars[0] === cells[i] ? chars.slice(1) : chars;
-    let pos = i;
-    for (const c of typed) {
-      if (pos >= PLATE_CELLS) break;
-      next[pos] = c;
-      pos++;
-    }
-    commit(next);
-    if (pos < PLATE_CELLS) focusAt(pos);
-  };
-
-  const handleKeyDown = (i, e) => {
-    if (e.key === 'Backspace' && !cells[i] && i > 0) {
-      e.preventDefault();
-      const next = [...cells];
-      next[i - 1] = '';
-      commit(next);
-      focusAt(i - 1);
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      focusAt(i - 1);
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      focusAt(i + 1);
-    }
-  };
-
-  const joined = cells.join('');
-  const invalid = joined.length > 0 && !parsePlate(joined);
+  const invalid = value.length > 0 && !parsePlate(value);
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', width: '100%' }}>
-        {cells.map((ch, i) => {
-          const isActive = i === focusIdx;
-          return (
-            <input
-              key={i}
-              ref={(el) => {
-                refs.current[i] = el;
-              }}
-              value={ch}
-              onChange={(e) => handleChange(i, e.target.value)}
-              onKeyDown={(e) => handleKeyDown(i, e)}
-              onFocus={(e) => {
-                setFocusIdx(i);
-                e.target.select();
-              }}
-              onBlur={() => setFocusIdx((f) => (f === i ? -1 : f))}
-              autoComplete="off"
-              aria-label={`ทะเบียนช่องที่ ${i + 1}`}
-              style={{
-                flex: '1 1 0',
-                width: 0,
-                minWidth: 0,
-                maxWidth: '46px',
-                height: '54px',
-                padding: 0,
-                boxSizing: 'border-box',
-                textAlign: 'center',
-                fontSize: '20px',
-                lineHeight: '50px',
-                fontWeight: 600,
-                color: UI.navy,
-                caretColor: UI.orange,
-                borderRadius: '10px',
-                outline: 'none',
-                background: isActive ? '#FFF7E0' : ch ? '#fff' : UI.cream,
-                border: `2px solid ${isActive ? UI.orange : ch ? UI.navy : '#C9D1DB'}`,
-                boxShadow: isActive ? '0 0 0 3px rgba(232,89,12,0.25)' : 'none',
-              }}
-            />
-          );
-        })}
+      <div style={{ position: 'relative' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', width: '100%' }} aria-hidden="true">
+          {Array.from({ length: PLATE_CELLS }, (_, i) => {
+            const ch = value[i] || '';
+            const isActive = i === caret;
+            return (
+              <span
+                key={i}
+                ref={(el) => {
+                  boxRefs.current[i] = el;
+                }}
+                style={{
+                  flex: '1 1 0',
+                  width: 0,
+                  minWidth: 0,
+                  maxWidth: '46px',
+                  height: '54px',
+                  boxSizing: 'border-box',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '20px',
+                  lineHeight: 1,
+                  fontWeight: 600,
+                  color: UI.navy,
+                  borderRadius: '10px',
+                  background: isActive ? '#FFF7E0' : ch ? '#fff' : UI.cream,
+                  border: `2px solid ${isActive ? UI.orange : ch ? UI.navy : '#C9D1DB'}`,
+                  boxShadow: isActive ? '0 0 0 3px rgba(232,89,12,0.25)' : 'none',
+                }}
+              >
+                {ch}
+              </span>
+            );
+          })}
+        </div>
+        {/* ช่องกรอกจริง 1 ช่อง (โปร่งใส) วางทับกล่องทั้งหมด */}
+        <input
+          ref={inputRef}
+          value={value}
+          onChange={handleChange}
+          onPointerUp={handlePointerUp}
+          onKeyUp={readCaret}
+          onSelect={readCaret}
+          onFocus={readCaret}
+          onBlur={() => setCaret(-1)}
+          maxLength={PLATE_CELLS + 1}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-label="เลขทะเบียนรถ เช่น 1กข1234"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, fontSize: '16px', color: 'transparent', caretColor: 'transparent', border: 'none', background: 'transparent', cursor: 'text' }}
+        />
       </div>
       <div style={{ fontSize: '12px', color: invalid ? UI.busy : UI.gray, marginTop: '6px', textAlign: 'center' }}>
         {invalid
           ? 'รูปแบบทะเบียนไม่ถูกต้อง (เลข 0–1 ตัว + อักษร 1–2 ตัว + เลข 1–4 ตัว)'
-          : 'ตัวอย่าง 1กข1234 · ป้ายเก่า/ป้ายประมูล เช่น กข99 · แตะช่องเพื่อแก้ไข'}
+          : 'พิมพ์ต่อกันได้เลย เช่น 1กข1234 · ป้ายประมูล เช่น กข99 · แตะช่องเพื่อแก้ไข'}
       </div>
     </div>
   );
@@ -367,6 +425,8 @@ export function getFloorSlots(floor, slotsByFloor = {}) {
 }
 
 function Slot({ slot, showPlate, selected, onClick }) {
+  // ทุกช่องสูงเท่ากันในผังเดียวกัน (ไม่มีช่องว่างแปลกๆ ระหว่างแถว)
+  const slotHeight = showPlate ? '66px' : '52px';
   const c = slot.busy
     ? { bg: UI.busyBg, line: UI.busy, text: '#BE123C' }
     : selected
@@ -389,8 +449,8 @@ function Slot({ slot, showPlate, selected, onClick }) {
         alignItems: 'flex-start',
         gap: '1px',
         minWidth: 0,
-        minHeight: '46px',
-        height: 'auto',
+        height: slotHeight,
+        overflow: 'hidden',
         width: '100%',
         boxSizing: 'border-box',
         textAlign: 'left',
@@ -404,7 +464,7 @@ function Slot({ slot, showPlate, selected, onClick }) {
         {slot.busy ? '✕ ไม่ว่าง' : selected ? '● เลือกอยู่' : '✓ ว่าง'}
       </span>
       {showPlate && slot.busy && (
-        <span style={{ fontSize: '11px', fontWeight: 600, color: c.text, lineHeight: 1.25, overflowWrap: 'anywhere' }}>{slot.plate || 'ไม่ระบุทะเบียน'}</span>
+        <span style={{ fontSize: '11px', fontWeight: 600, color: c.text, lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{slot.plate || 'ไม่ระบุทะเบียน'}</span>
       )}
     </Tag>
   );
@@ -930,7 +990,7 @@ export function StaffPage({ staff, onLogout, floors = [], slotsByFloor = {}, onS
     toast(`บันทึกรถ ${plate} ที่ช่อง ${editing.code} แล้ว`);
   };
 
-  const stat = { background: UI.cream, border: `1px solid ${UI.line}`, borderRadius: '12px', padding: '6px 8px', textAlign: 'center' };
+  const stat = { background: UI.cream, border: `1px solid ${UI.line}`, borderRadius: '12px', padding: '6px 8px', textAlign: 'center', whiteSpace: 'nowrap' };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minHeight: 0 }}>
