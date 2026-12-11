@@ -7,7 +7,6 @@ function getFloorFromQuery() {
   return params.get('floor');
 }
 
-// ลำดับชั้นตาม data.js (แก้ที่ data.js ที่เดียว)
 const FLOOR_ORDER = DEFAULT_FLOORS.map((f) => f.id);
 
 function sortFloors(list) {
@@ -17,25 +16,20 @@ function sortFloors(list) {
 export default function App() {
   const [floors, setFloors] = useState(DEFAULT_FLOORS);
   const [logs, setLogs] = useState([]);
+  const [slotsByFloor, setSlotsByFloor] = useState({});
   const [qrFloorId, setQrFloorId] = useState(getFloorFromQuery);
   const [showStaff, setShowStaff] = useState(false);
   const [staff, setStaff] = useState(null);
   const [report, setReport] = useState(null);
-  // หน้าแรก (Landing): ถ้าเปิดจาก QR ข้ามหน้าแรกไปเลย
   const [entered, setEntered] = useState(() => Boolean(getFloorFromQuery()));
-  // ป๊อปอัปลงทะเบียนเจ้าหน้าที่ + แจ้งเตือนสั้นๆ (Toast)
   const [loginOpen, setLoginOpen] = useState(false);
   const [toast, setToast] = useState('');
-  // ทะเบียนรายช่องที่เจ้าหน้าที่แก้ไข (จำในหน้าเว็บ) { floorId: [ { code, busy, plate, logId } ] }
-  const [slotMap, setSlotMap] = useState({});
-  const updateSlotMap = (floorId, slots) => setSlotMap((m) => ({ ...m, [floorId]: slots }));
 
   const showToast = (text) => {
     setToast(text);
     setTimeout(() => setToast(''), 2500);
   };
 
-  // ปุ่มเจ้าหน้าที่: ถ้าลงทะเบียนแล้วเข้าหน้าเจ้าหน้าที่เลย ถ้ายังให้เปิดป๊อปอัป
   const openStaff = () => {
     if (staff) setShowStaff(true);
     else setLoginOpen(true);
@@ -48,31 +42,55 @@ export default function App() {
     showToast(`ลงทะเบียนเจ้าหน้าที่ ${user.name} สำเร็จ เข้าสู่ระบบปฏิบัติงาน`);
   };
 
-  // ปุ่มย้อนกลับบน Header
   const goBack = () => {
     if (qrFloorId) return backToOverview();
     if (showStaff) return setShowStaff(false);
     setEntered(false);
   };
 
-  const pageTitle = qrFloorId ? 'บันทึกเข้า-ออก (QR)' : showStaff ? 'ระบบปฏิบัติการเจ้าหน้าที่' : entered ? 'ดูที่ว่างแต่ละชั้น' : 'KBU Smart Parking';
+  const pageTitle = qrFloorId
+    ? 'บันทึกเข้า-ออก (QR)'
+    : showStaff
+      ? 'ระบบปฏิบัติการเจ้าหน้าที่'
+      : entered
+        ? 'ดูที่ว่างแต่ละชั้น'
+        : 'KBU Smart Parking';
   const onLanding = !qrFloorId && !showStaff && !entered;
 
-  const fetchAllData = async () => {
+  const fetchAllData = useCallback(async () => {
     if (!supabase) return;
-    const { data: floorRows } = await supabase.from('floors').select('*');
+
+    const [{ data: floorRows }, { data: slotRows }, { data: logRows }] = await Promise.all([
+      supabase.from('floors').select('*'),
+      supabase.from('parking_slots').select('*').order('sort_index', { ascending: true }),
+      supabase.from('parking_logs').select('*').order('created_at', { ascending: false }).limit(50),
+    ]);
+
     if (floorRows && floorRows.length > 0) {
       setFloors(sortFloors(floorRows));
     }
-    const { data: logRows } = await supabase
-      .from('parking_logs')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(50);
+
+    if (slotRows) {
+      const grouped = {};
+      for (const row of slotRows) {
+        if (!grouped[row.floor_id]) grouped[row.floor_id] = [];
+        grouped[row.floor_id].push({
+          id: row.id,
+          floorId: row.floor_id,
+          code: row.slot_code,
+          sortIndex: row.sort_index,
+          busy: Boolean(row.is_occupied),
+          plate: row.plate || null,
+          logId: row.log_id || null,
+        });
+      }
+      setSlotsByFloor(grouped);
+    }
+
     if (logRows) {
       setLogs(logRows);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchAllData();
@@ -80,18 +98,15 @@ export default function App() {
     if (!supabase) return;
     const channel = supabase
       .channel('kbu-parking-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'floors' }, () => {
-        fetchAllData();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'parking_logs' }, () => {
-        fetchAllData();
-      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'floors' }, () => fetchAllData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'parking_slots' }, () => fetchAllData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'parking_logs' }, () => fetchAllData())
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [fetchAllData]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -111,62 +126,149 @@ export default function App() {
     setEntered(true);
   };
 
-  // ตรวจสถานะล่าสุดของรถ 1 คัน จาก parking_logs (ทะเบียนรูปแบบมาตรฐานเดียวกัน = คันเดียวกัน)
-  // คืน { parked, floorId, floorName } หรือ null ถ้าตรวจไม่ได้
+  // ตรวจสถานะล่าสุดของรถ 1 คัน (ทั้งจาก parking_slots และ parking_logs)
   const checkCarStatus = useCallback(async (plate) => {
     if (!supabase || !plate) return null;
+    const clean = plate.trim().toUpperCase();
+
+    const { data: activeSlot } = await supabase
+      .from('parking_slots')
+      .select('floor_id, slot_code')
+      .eq('plate', clean)
+      .eq('is_occupied', true)
+      .limit(1);
+
+    if (activeSlot && activeSlot[0]) {
+      const f = floors.find((item) => item.id === activeSlot[0].floor_id);
+      return {
+        parked: true,
+        floorId: activeSlot[0].floor_id,
+        floorName: f ? f.name : activeSlot[0].floor_id,
+        slotCode: activeSlot[0].slot_code,
+      };
+    }
+
     const { data, error } = await supabase
       .from('parking_logs')
-      .select('action, floor_id, floor_name')
-      .eq('plate', plate.trim().toUpperCase())
+      .select('action, floor_id, floor_name, slot_code')
+      .eq('plate', clean)
       .order('created_at', { ascending: false })
       .limit(1);
+
     if (error) return null;
     const last = data && data[0];
-    if (last && last.action === 'IN') return { parked: true, floorId: last.floor_id, floorName: last.floor_name };
+    if (last && last.action === 'IN') {
+      return {
+        parked: true,
+        floorId: last.floor_id,
+        floorName: last.floor_name,
+        slotCode: last.slot_code || null,
+      };
+    }
     return { parked: false };
-  }, []);
+  }, [floors]);
 
-  const handleSubmitParking = async ({ floorId: requestedId, plate, type, action, force = false }) => {
+  // ซิงก์ยอด occupied ของชั้นให้ตรงกับจำนวนช่องไม่ว่างจริงใน parking_slots
+  const syncFloorOccupied = async (floorId) => {
+    const { count } = await supabase
+      .from('parking_slots')
+      .select('*', { count: 'exact', head: true })
+      .eq('floor_id', floorId)
+      .eq('is_occupied', true);
+
+    if (typeof count === 'number') {
+      await supabase
+        .from('floors')
+        .update({ occupied: count, updated_at: new Date().toISOString() })
+        .eq('id', floorId);
+    }
+  };
+
+  const handleSubmitParking = async ({ floorId: requestedId, slotCode, plate, type, action, force = false }) => {
     const cleanPlate = plate.trim().toUpperCase();
     if (!cleanPlate) return { error: 'กรุณากรอกเลขทะเบียนรถ' };
     if (!supabase) return { error: 'ยังไม่ได้ตั้งค่า Supabase ในไฟล์ .env' };
 
     let targetId = requestedId;
-    // กันจองซ้ำทั้งอาคาร: รถที่ยังไม่นำออกห้ามเข้าจอดซ้ำ / นำออกได้เฉพาะรถที่จอดอยู่
-    // (force = เจ้าหน้าที่ลบช่องที่ไม่รู้ทะเบียน ข้ามการตรวจนี้)
+    let targetSlotCode = slotCode || null;
+
     if (!force) {
       const st = await checkCarStatus(cleanPlate);
-      if (action === 'IN' && st && st.parked) return { error: `รถ ${cleanPlate} จอดอยู่แล้วที่ ${st.floorName} — ต้องแจ้งนำรถออกก่อน` };
+      if (action === 'IN' && st && st.parked) {
+        return {
+          error: `รถ ${cleanPlate} จอดอยู่แล้วที่ ${st.floorName}${st.slotCode ? ` ช่อง ${st.slotCode}` : ''} — ต้องแจ้งนำรถออกก่อน`,
+        };
+      }
       if (action === 'OUT') {
         if (st && !st.parked) return { error: `ไม่พบว่ารถ ${cleanPlate} จอดอยู่ในอาคาร` };
-        // สแกน QR ชั้นไหนก็นำออกได้ แต่ลดยอดที่ชั้นที่รถจอดอยู่จริง
         if (st && st.floorId) targetId = st.floorId;
+        if (!targetSlotCode && st && st.slotCode) targetSlotCode = st.slotCode;
       }
     }
 
     const target = floors.find((f) => f.id === targetId);
     if (!target) return { error: 'ไม่พบชั้นที่เลือก' };
-    if (action === 'IN' && target.occupied >= target.total) return { error: `${target.name} เต็มแล้ว` };
-    if (action === 'OUT' && target.occupied <= 0) return { error: `${target.name} ไม่มีรถจอดอยู่` };
-
-    const nextOccupied = action === 'IN' ? target.occupied + 1 : target.occupied - 1;
-
-    const { error: floorErr } = await supabase
-      .from('floors')
-      .update({ occupied: nextOccupied })
-      .eq('id', targetId);
-
-    if (floorErr) return { error: 'อัปเดตจำนวนที่จอดไม่สำเร็จ: ' + floorErr.message };
 
     const now = Date.now();
+    const logId = String(now);
     const time = new Date(now).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
 
+    if (action === 'IN') {
+      if (!targetSlotCode) return { error: 'กรุณาเลือกช่องจอดที่ต้องการก่อนกดยืนยัน' };
+
+      // อัปเดตแบบ Atomic (เฉพาะช่องที่ is_occupied = false เท่านั้น ป้องกัน 2 คันกดช่องเดียวกันพร้อมกัน)
+      const { data: claimed, error: slotErr } = await supabase
+        .from('parking_slots')
+        .update({
+          is_occupied: true,
+          plate: cleanPlate,
+          log_id: logId,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('floor_id', targetId)
+        .eq('slot_code', targetSlotCode)
+        .eq('is_occupied', false)
+        .select();
+
+      if (slotErr) return { error: 'จองช่องจอดไม่สำเร็จ: ' + slotErr.message };
+      if (!claimed || claimed.length === 0) {
+        await fetchAllData();
+        return { error: `ช่อง ${targetSlotCode} ถูกจองไปแล้ว กรุณาเลือกช่องว่างอื่น` };
+      }
+    } else {
+      // OUT: ปลดล็อกช่องจอดให้กลับมาว่าง
+      let query = supabase
+        .from('parking_slots')
+        .update({
+          is_occupied: false,
+          plate: null,
+          log_id: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('floor_id', targetId)
+        .eq('is_occupied', true);
+
+      if (targetSlotCode) {
+        query = query.eq('slot_code', targetSlotCode);
+      } else {
+        query = query.eq('plate', cleanPlate);
+      }
+
+      const { data: released, error: relErr } = await query.select();
+      if (relErr) return { error: 'คืนช่องจอดไม่สำเร็จ: ' + relErr.message };
+      if (!targetSlotCode && released && released[0]) {
+        targetSlotCode = released[0].slot_code;
+      }
+    }
+
+    await syncFloorOccupied(targetId);
+
     const { error: logErr } = await supabase.from('parking_logs').insert({
-      id: String(now),
+      id: logId,
       time,
       floor_id: target.id,
       floor_name: target.name,
+      slot_code: targetSlotCode,
       plate: cleanPlate,
       vehicle_type: type,
       action,
@@ -177,14 +279,27 @@ export default function App() {
     if (logErr) return { error: 'บันทึก Log ไม่สำเร็จ: ' + logErr.message };
 
     await fetchAllData();
-    return { text: `${action === 'IN' ? 'บันทึกเข้าจอด' : 'บันทึกนำรถออก'} ${cleanPlate} ที่ ${target.name} สำเร็จ` };
+    const slotText = targetSlotCode ? ` ช่อง ${targetSlotCode}` : '';
+    return {
+      text: `${action === 'IN' ? 'บันทึกเข้าจอด' : 'บันทึกนำรถออก'} ${cleanPlate} ที่ ${target.name}${slotText} สำเร็จ`,
+      slotCode: targetSlotCode,
+    };
   };
 
-  // เจ้าหน้าที่แก้เลขทะเบียนให้ตรงตามจริง (อัปเดตตาราง parking_logs ใน Supabase)
-  const handleEditPlate = async (logId, plate) => {
+  // เจ้าหน้าที่แก้ไขเลขทะเบียนในช่องจอด + อัปเดตใน parking_logs ด้วย
+  const handleEditSlotPlate = async (floorId, slotCode, logId, plate) => {
     if (!supabase) return { error: 'ยังไม่ได้ตั้งค่า Supabase ในไฟล์ .env' };
-    const { error } = await supabase.from('parking_logs').update({ plate }).eq('id', logId);
-    if (error) return { error: 'แก้ไขทะเบียนไม่สำเร็จ: ' + error.message };
+    const { error: slotErr } = await supabase
+      .from('parking_slots')
+      .update({ plate, updated_at: new Date().toISOString() })
+      .eq('floor_id', floorId)
+      .eq('slot_code', slotCode);
+
+    if (slotErr) return { error: 'แก้ไขทะเบียนในช่องจอดไม่สำเร็จ: ' + slotErr.message };
+
+    if (logId) {
+      await supabase.from('parking_logs').update({ plate }).eq('id', logId);
+    }
     await fetchAllData();
     return {};
   };
@@ -215,8 +330,12 @@ export default function App() {
   const handleResetAll = async () => {
     if (!supabase) return;
     await supabase.from('parking_logs').delete().neq('id', '');
+    await supabase
+      .from('parking_slots')
+      .update({ is_occupied: false, plate: null, log_id: null, updated_at: new Date().toISOString() })
+      .neq('id', '');
     for (const f of DEFAULT_FLOORS) {
-      await supabase.from('floors').update({ occupied: f.occupied }).eq('id', f.id);
+      await supabase.from('floors').update({ occupied: 0 }).eq('id', f.id);
     }
     setReport(null);
     await fetchAllData();
@@ -226,9 +345,7 @@ export default function App() {
 
   return (
     <div style={{ colorScheme: 'light', textAlign: 'left', minHeight: '100vh', background: '#EDE6DC', fontFamily: UI.font, color: UI.navy, display: 'flex', justifyContent: 'center', padding: '16px 10px' }}>
-      {/* ฟอนต์ Kanit จาก Google Fonts (ถ้าไม่มีเน็ตจะใช้ฟอนต์สำรอง) */}
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap" />
-      {/* ให้ปุ่ม/ช่องกรอกใช้ฟอนต์เดียวกับทั้งหน้า (ค่าเริ่มต้นของเบราว์เซอร์ไม่สืบทอดฟอนต์) */}
       <style>{'button, input, select, textarea { font-family: inherit; }'}</style>
       <div style={{ width: '100%', maxWidth: '560px', minHeight: 'calc(100vh - 32px)', background: UI.cream, border: `2px solid ${UI.navy}`, borderRadius: '24px', boxShadow: `6px 6px 0 ${UI.navy}`, overflow: 'hidden' }}>
         <header style={{ position: 'sticky', top: 0, zIndex: 10, background: '#ffffff', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '10px', borderBottom: `2px solid ${UI.navy}` }}>
@@ -245,20 +362,23 @@ export default function App() {
 
         <main style={{ padding: '12px' }}>
           {qrFloorId ? (
-            <QrFloorPage floor={currentFloor} onSubmitParking={handleSubmitParking} onBackOverview={backToOverview} onCheckCar={checkCarStatus} />
+            <QrFloorPage
+              floor={currentFloor}
+              slots={currentFloor ? slotsByFloor[currentFloor.id] || [] : []}
+              onSubmitParking={handleSubmitParking}
+              onBackOverview={backToOverview}
+              onCheckCar={checkCarStatus}
+            />
           ) : showStaff ? (
             <StaffPage
               staff={staff}
               floors={floors}
+              slotsByFloor={slotsByFloor}
               onRequestLogin={() => setLoginOpen(true)}
               onLogout={() => { setStaff(null); setReport(null); setShowStaff(false); showToast('ออกเวรเรียบร้อย'); }}
-              logs={logs}
-              slotMap={slotMap}
-              onSlotMapChange={updateSlotMap}
               onSubmitParking={handleSubmitParking}
-              onEditPlate={handleEditPlate}
+              onEditSlotPlate={handleEditSlotPlate}
               onToast={showToast}
-              // ส่วนรายงาน/ตรวจ Log ตัดออกจากหน้าจอแล้ว (handler ยังอยู่ให้ใช้ต่อได้)
               onVerify={handleVerify}
               onSendReport={handleSendReport}
               report={report}
@@ -269,10 +389,9 @@ export default function App() {
           ) : (
             <OverviewPage
               floors={floors}
+              slotsByFloor={slotsByFloor}
               isLiveDb={Boolean(supabase)}
               onOpenStaff={openStaff}
-              logs={logs}
-              slotMap={slotMap}
             />
           )}
         </main>
