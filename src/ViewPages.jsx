@@ -934,20 +934,41 @@ export function pairParkingLogs(rows) {
   const records = [];
   const open = {}; // ทะเบียน → แถวที่ยังไม่ออก
   for (const row of sorted) {
+    const plate = String(row.plate || '').trim().toUpperCase();
+    if (!plate) continue;
     if (row.action === 'IN') {
-      const rec = { id: row.id, plate: row.plate, floor: row.floor_name, slot: row.slot_code, inAt: row.created_at, outAt: null };
+      const rec = {
+        id: row.id,
+        plate,
+        floor: row.floor_name || 'ไม่ระบุชั้น',
+        floorId: row.floor_id || '',
+        slot: row.slot_code || 'ไม่ระบุช่อง',
+        inAt: row.created_at,
+        outAt: null,
+      };
       records.push(rec);
-      open[row.plate] = rec;
-    } else if (row.action === 'OUT' && open[row.plate]) {
-      open[row.plate].outAt = row.created_at;
-      delete open[row.plate];
+      open[plate] = rec;
+    } else if (row.action === 'OUT' && open[plate]) {
+      open[plate].outAt = row.created_at;
+      if (!open[plate].slot || open[plate].slot === 'ไม่ระบุช่อง') {
+        open[plate].slot = row.slot_code || 'ไม่ระบุช่อง';
+      }
+      if (!open[plate].floor || open[plate].floor === 'ไม่ระบุชั้น') {
+        open[plate].floor = row.floor_name || 'ไม่ระบุชั้น';
+      }
+      delete open[plate];
     }
   }
   return records;
 }
 
-function ReportModal({ onClose, onLoadDay }) {
+function ReportModal({ onClose, onLoadDay, onClearLogs }) {
   const [date, setDate] = useState(todayStr());
+  const [floorFilter, setFloorFilter] = useState('ALL');
+  const [actionFilter, setActionFilter] = useState('ALL');
+  const [plateFilter, setPlateFilter] = useState('');
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState('');
   const [state, setState] = useState({ loading: true, records: [], error: '' });
 
   useEffect(() => {
@@ -964,7 +985,27 @@ function ReportModal({ onClose, onLoadDay }) {
   }, [date, onLoadDay]);
 
   const { loading, records, error } = state;
-  const stillParked = records.filter((r) => !r.outAt).length;
+  const dayRecords = records.filter((r) => isSameDay(r.inAt, date));
+  const normalizedPlateFilter = plateFilter.trim().toUpperCase();
+  const filteredRecords = dayRecords.filter((r) => {
+    if (floorFilter !== 'ALL' && r.floorId !== floorFilter) return false;
+    if (actionFilter === 'IN' && r.outAt) return false;
+    if (actionFilter === 'OUT' && !r.outAt) return false;
+    if (normalizedPlateFilter && !r.plate.includes(normalizedPlateFilter)) return false;
+    return true;
+  });
+  const stillParked = dayRecords.filter((r) => !r.outAt).length;
+  const exited = dayRecords.length - stillParked;
+  const clearHistory = async () => {
+    if (!onClearLogs) return;
+    const confirmed = window.confirm('ล้างประวัติทั้งหมดและคืนทุกช่องจอดให้ว่างหรือไม่?\nการล้างข้อมูลไม่สามารถย้อนกลับได้');
+    if (!confirmed) return;
+    setClearing(true);
+    setClearError('');
+    const result = await onClearLogs();
+    setClearing(false);
+    if (result && result.error) setClearError(result.error);
+  };
   const th = { padding: '8px 6px', fontSize: '12px', fontWeight: 700, color: '#fff', background: UI.navy, textAlign: 'left', position: 'sticky', top: 0 };
   const td = { padding: '8px 6px', fontSize: '13px', borderBottom: `1px solid ${UI.line}`, verticalAlign: 'top' };
 
@@ -982,20 +1023,54 @@ function ReportModal({ onClose, onLoadDay }) {
             <strong style={{ fontSize: '19px', color: UI.navy, display: 'block' }}>รายงานประวัติการจอดรถ</strong>
             <span style={{ fontSize: '13px', color: UI.gray }}>สรุปรายวัน · เลือกวันที่เพื่อดูย้อนหลัง</span>
           </div>
+          {onClearLogs && (
+            <button
+              onClick={clearHistory}
+              disabled={clearing}
+              style={{ ...card, boxShadow: 'none', borderRadius: '10px', minHeight: '38px', padding: '6px 9px', fontSize: '12px', fontWeight: 800, color: '#fff', background: clearing ? UI.gray : UI.busy, cursor: clearing ? 'wait' : 'pointer' }}
+            >
+              {clearing ? 'กำลังล้าง...' : 'ล้าง Log'}
+            </button>
+          )}
           <button onClick={onClose} aria-label="ปิด" style={{ ...card, boxShadow: 'none', borderRadius: '10px', width: '38px', height: '38px', fontSize: '18px', fontWeight: 800, color: UI.navy, cursor: 'pointer' }}>
             ✕
           </button>
         </div>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 600, color: UI.navy, flexShrink: 0 }}>
-          วันที่
-          <input type="date" value={date} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ ...inputStyle, padding: '8px 10px', flex: 1 }} />
-        </label>
+        <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 1fr', gap: '6px', flexShrink: 0 }}>
+          <label style={{ display: 'grid', gap: '3px', fontSize: '12px', fontWeight: 700, color: UI.navy }}>
+            วันที่
+            <input type="date" value={date} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ ...inputStyle, padding: '7px 8px', fontSize: '14px' }} />
+          </label>
+          <label style={{ display: 'grid', gap: '3px', fontSize: '12px', fontWeight: 700, color: UI.navy }}>
+            ชั้น
+            <select value={floorFilter} onChange={(e) => setFloorFilter(e.target.value)} style={{ ...inputStyle, padding: '7px 8px', fontSize: '14px' }}>
+              <option value="ALL">ทุกชั้น</option>
+              {['F3A','F3B','F4A','F4B','F5A','F5B','F6A','F6B'].map((id) => (
+                <option key={id} value={id}>{id.replace('F', 'ชั้น ')}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '6px', flexShrink: 0 }}>
+          <select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} aria-label="กรองสถานะรถ" style={{ ...inputStyle, padding: '7px 8px', fontSize: '14px' }}>
+            <option value="ALL">ทุกสถานะ</option>
+            <option value="IN">ยังจอดอยู่</option>
+            <option value="OUT">นำออกแล้ว</option>
+          </select>
+          <input value={plateFilter} onChange={(e) => setPlateFilter(e.target.value)} placeholder="ค้นหาเลขทะเบียน" style={{ ...inputStyle, padding: '7px 10px', fontSize: '14px' }} />
+        </div>
+        {clearError && (
+          <div style={{ color: UI.busy, background: '#FFF1F2', border: `1px solid ${UI.busy}`, borderRadius: '8px', padding: '6px 8px', fontSize: '12px', flexShrink: 0 }}>
+            {clearError}
+          </div>
+        )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', flexShrink: 0 }}>
           {[
-            ['เข้าจอดทั้งหมด', records.length, UI.navy],
-            ['นำออกแล้ว', records.length - stillParked, UI.free],
+            ['เข้าจอดทั้งหมด', dayRecords.length, UI.navy],
+            ['นำออกแล้ว', exited, UI.free],
             ['ยังจอดอยู่', stillParked, UI.busy],
           ].map(([label, n, color]) => (
             <div key={label} style={{ background: UI.cream, border: `1px solid ${UI.line}`, borderRadius: '10px', padding: '6px', textAlign: 'center' }}>
@@ -1010,8 +1085,8 @@ function ReportModal({ onClose, onLoadDay }) {
             <div style={{ padding: '16px', textAlign: 'center', color: UI.gray }}>กำลังโหลดข้อมูล...</div>
           ) : error ? (
             <div style={{ padding: '16px', textAlign: 'center', color: UI.busy }}>{error}</div>
-          ) : records.length === 0 ? (
-            <div style={{ padding: '16px', textAlign: 'center', color: UI.gray }}>ไม่มีรายการจอดรถในวันนี้</div>
+          ) : filteredRecords.length === 0 ? (
+            <div style={{ padding: '16px', textAlign: 'center', color: UI.gray }}>ไม่มีรายการตามตัวกรองที่เลือก</div>
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
@@ -1023,7 +1098,7 @@ function ReportModal({ onClose, onLoadDay }) {
                 </tr>
               </thead>
               <tbody>
-                {records.map((r) => (
+                {filteredRecords.map((r) => (
                   <tr key={r.id}>
                     <td style={td}>{fmtTime(r.inAt)}</td>
                     <td style={{ ...td, fontWeight: 600 }}>{r.plate}</td>
@@ -1047,7 +1122,7 @@ function isSameDay(ms, dateStr) {
 }
 
 // ===== หน้าระบบปฏิบัติการเจ้าหน้าที่ =====
-export function StaffPage({ staff, onLogout, onLoadDayLogs, floors = [], slotsByFloor = {}, onSubmitParking, onEditSlotPlate, onToast, onRequestLogin }) {
+export function StaffPage({ staff, onLogout, onLoadDayLogs, onResetAll, floors = [], slotsByFloor = {}, onSubmitParking, onEditSlotPlate, onToast, onRequestLogin }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
   const [showReport, setShowReport] = useState(false);
@@ -1085,11 +1160,15 @@ export function StaffPage({ staff, onLogout, onLoadDayLogs, floors = [], slotsBy
   };
 
   const deleteSlot = async () => {
+    if (!editing.plate) {
+      toast(`ช่อง ${editing.code} ยังไม่มีทะเบียนรถให้บันทึกการนำออก`);
+      return;
+    }
     setBusyWork(true);
     const res = await onSubmitParking({
       floorId: selected.id,
       slotCode: editing.code,
-      plate: editing.plate || `ไม่ระบุ (${editing.code})`,
+      plate: editing.plate,
       type: 'รถยนต์',
       action: 'OUT',
       force: true,
@@ -1160,7 +1239,13 @@ export function StaffPage({ staff, onLogout, onLoadDayLogs, floors = [], slotsBy
         />
       )}
 
-      {showReport && onLoadDayLogs && <ReportModal onClose={() => setShowReport(false)} onLoadDay={onLoadDayLogs} />}
+      {showReport && onLoadDayLogs && (
+        <ReportModal
+          onClose={() => setShowReport(false)}
+          onLoadDay={onLoadDayLogs}
+          onClearLogs={onResetAll}
+        />
+      )}
 
       {editing && (
         <SlotEditModal

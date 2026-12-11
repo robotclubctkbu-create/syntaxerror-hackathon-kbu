@@ -355,17 +355,23 @@ export default function App() {
   };
 
   const handleResetAll = async () => {
-    if (!supabase) return;
-    await supabase.from('parking_logs').delete().neq('id', '');
-    await supabase
+    if (!supabase) return { error: 'ยังไม่ได้ตั้งค่า Supabase ในไฟล์ .env' };
+    const { error: logError } = await supabase.from('parking_logs').delete().neq('id', '');
+    if (logError) return { error: 'ล้างประวัติไม่สำเร็จ: ' + logError.message };
+
+    const { error: slotError } = await supabase
       .from('parking_slots')
       .update({ is_occupied: false, plate: null, log_id: null, updated_at: new Date().toISOString() })
       .neq('id', '');
+    if (slotError) return { error: 'คืนช่องจอดไม่สำเร็จ: ' + slotError.message };
+
     for (const f of DEFAULT_FLOORS) {
-      await supabase.from('floors').update({ occupied: 0 }).eq('id', f.id);
+      await supabase.from('floors').update({ occupied: 0, updated_at: new Date().toISOString() }).eq('id', f.id);
     }
     setReport(null);
     await fetchAllData();
+    showToast('ล้าง Log และคืนทุกช่องจอดเป็นว่างแล้ว');
+    return {};
   };
 
   const currentFloor = qrFloorId ? floors.find((f) => f.id === qrFloorId) || null : null;
