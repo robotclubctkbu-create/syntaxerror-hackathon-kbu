@@ -1053,7 +1053,7 @@ function ReportModal({ onClose, onLoadDay, onClearLogs }) {
           </label>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '6px', flexShrink: 0 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px', flexShrink: 0 }}>
           <select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} aria-label="กรองสถานะรถ" style={{ ...inputStyle, padding: '7px 8px', fontSize: '14px' }}>
             <option value="ALL">ทุกสถานะ</option>
             <option value="IN">ยังจอดอยู่</option>
