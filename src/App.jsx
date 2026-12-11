@@ -153,7 +153,7 @@ export default function App() {
   const currentFloor = qrFloorId ? floors.find((f) => f.id === qrFloorId) || null : null;
 
   return (
-    <div style={{ minHeight: '100vh', background: '#EDE6DC', fontFamily: UI.font, color: UI.navy, display: 'flex', justifyContent: 'center', padding: '16px 10px' }}>
+    <div style={{ colorScheme: 'light', minHeight: '100vh', background: '#EDE6DC', fontFamily: UI.font, color: UI.navy, display: 'flex', justifyContent: 'center', padding: '16px 10px' }}>
       {/* ฟอนต์ Prompt จาก Google Fonts (ถ้าไม่มีเน็ตจะใช้ฟอนต์สำรอง) */}
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700;800&display=swap" />
       <div style={{ width: '100%', maxWidth: '560px', minHeight: 'calc(100vh - 32px)', background: UI.cream, border: `2px solid ${UI.navy}`, borderRadius: '24px', boxShadow: `6px 6px 0 ${UI.navy}`, overflow: 'hidden' }}>

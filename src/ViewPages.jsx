@@ -154,7 +154,7 @@ export function OverviewPage({ floors, isLiveDb, onOpenStaff, onBack }) {
       {/* แถบบน: ย้อนกลับ + สถานะการเชื่อมต่อ */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         {onBack ? (
-          <button onClick={onBack} aria-label="ย้อนกลับ" style={{ ...card, boxShadow: 'none', borderRadius: '12px', padding: '6px 12px', fontSize: '16px', cursor: 'pointer', fontFamily: UI.font }}>
+          <button onClick={onBack} aria-label="ย้อนกลับ" style={{ ...card, boxShadow: 'none', borderRadius: '12px', padding: '6px 12px', fontSize: '16px', fontWeight: 700, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}>
             ‹ กลับ
           </button>
         ) : <span />}
