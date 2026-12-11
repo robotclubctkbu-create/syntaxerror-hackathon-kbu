@@ -47,8 +47,6 @@ export function LandingPage({ onEnter, onOpenStaff }) {
       <div style={{ ...card, width: '100%', maxWidth: '300px', padding: '14px', background: '#FFF8EE' }}>
         <svg viewBox="0 0 260 170" width="100%" role="img" aria-label="ภาพอาคารจอดรถ">
           <rect x="60" y="30" width="120" height="120" rx="10" fill="#fff" stroke={UI.navy} strokeWidth="4" />
-          <rect x="70" y="12" width="100" height="26" rx="8" fill={UI.orange} stroke={UI.navy} strokeWidth="3" />
-          <text x="120" y="30" textAnchor="middle" fontSize="13" fontWeight="800" fill="#fff">SMART P</text>
           {[52, 76, 100].map((y) => (
             <g key={y}>
               <rect x="74" y={y} width="92" height="16" rx="4" fill="#fff" stroke={UI.navy} strokeWidth="2" />
@@ -71,13 +69,13 @@ export function LandingPage({ onEnter, onOpenStaff }) {
         onClick={onEnter}
         style={{ ...card, width: '100%', maxWidth: '380px', background: UI.yellow, padding: '16px', fontSize: '20px', fontWeight: 800, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}
       >
-        เข้าสู่อาคารจอดรถ ➜
+        เข้าสู่อาคารจอดรถ →
       </button>
       <button
         onClick={onOpenStaff}
         style={{ ...card, boxShadow: `3px 3px 0 ${UI.navy}`, width: '100%', maxWidth: '380px', borderRadius: '16px', padding: '12px', fontSize: '15px', fontWeight: 700, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}
       >
-        🛡️ ลงทะเบียนสำหรับเจ้าหน้าที่
+        ลงทะเบียนสำหรับเจ้าหน้าที่
       </button>
     </div>
   );
@@ -112,7 +110,13 @@ export function StaffLoginModal({ onClose, onLogin }) {
         style={{ ...card, boxShadow: `6px 6px 0 ${UI.orange}`, width: '100%', maxWidth: '420px', padding: '16px', display: 'grid', gap: '14px', fontFamily: UI.font }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ width: '40px', height: '40px', borderRadius: '10px', background: UI.navy, display: 'grid', placeItems: 'center', fontSize: '20px' }}>🛡️</span>
+          <span style={{ width: '40px', height: '40px', borderRadius: '10px', background: UI.navy, display: 'grid', placeItems: 'center' }}>
+            {/* ไอคอนโล่ (SVG แทนอิโมจิ) */}
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={UI.yellow} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3z" />
+              <path d="M8.5 12l2.5 2.5 4.5-5" />
+            </svg>
+          </span>
           <div style={{ flex: 1 }}>
             <strong style={{ fontSize: '18px', color: UI.navy, display: 'block' }}>ลงทะเบียนสำหรับเจ้าหน้าที่</strong>
             <span style={{ fontSize: '13px', color: UI.gray }}>บันทึกจุดตรวจ รปภ. ประจำเวร</span>
@@ -131,7 +135,7 @@ export function StaffLoginModal({ onClose, onLogin }) {
             ชื่อ-นามสกุล
             <input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="เช่น สมชาย ใจดี" style={inputStyle} />
           </label>
-          {err && <div style={{ color: UI.busy, fontSize: '13px', fontWeight: 700 }}>⚠️ {err}</div>}
+          {err && <div style={{ color: UI.busy, fontSize: '13px', fontWeight: 700 }}>{err}</div>}
           <button type="submit" style={{ ...card, boxShadow: `3px 3px 0 ${UI.navy}`, background: UI.yellow, padding: '13px', fontSize: '16px', fontWeight: 800, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}>
             ยืนยันลงทะเบียนเจ้าหน้าที่ปฏิบัติงาน
           </button>
@@ -176,52 +180,78 @@ export function splitStoredPlate(stored) {
   return { raw: head.replace(/\s/g, ''), province };
 }
 
+// ตำแหน่งช่องที่กำลังจะกรอก (0 = เลขนำหน้า, 1–2 = อักษร, 3–6 = เลขท้าย, -1 = ครบแล้ว)
+function activeBoxIndex(p) {
+  if (!p.lead && !p.letters) return 0;
+  if (!p.letters) return 1;
+  if (p.letters.length === 1 && !p.num) return 2;
+  const i = 3 + p.num.length;
+  return i > 6 ? -1 : i;
+}
+
 export function PlateInput({ raw, onRaw, autoFocus }) {
+  const [focused, setFocused] = useState(Boolean(autoFocus));
   const p = parsePlate(raw) || { lead: '', letters: '', num: '' };
-  const box = (ch, kind, key, optional) => (
-    <span
-      key={key}
-      style={{
-        width: '34px',
-        height: '46px',
-        borderRadius: '10px',
-        display: 'grid',
-        placeItems: 'center',
-        fontSize: '22px',
-        fontWeight: 800,
-        color: UI.navy,
-        background: ch ? '#fff' : UI.cream,
-        border: `2px ${ch ? 'solid' : optional ? 'dashed' : 'solid'} ${ch ? UI.navy : kind === 'letter' ? '#FDBA74' : UI.line}`,
-      }}
-    >
-      {ch || ''}
-    </span>
-  );
-  const leadBox = box(p.lead, 'num', 'l0', true);
-  const letterBoxes = [0, 1].map((i) => box(p.letters[i], 'letter', 'a' + i, i === 1));
-  const numBoxes = [0, 1, 2, 3].map((i) => box(p.num[i], 'num', 'n' + i, i > 0));
+  const active = focused ? activeBoxIndex(p) : -1;
+  const chars = [p.lead, p.letters[0], p.letters[1], p.num[0], p.num[1], p.num[2], p.num[3]];
+  const optional = [true, false, true, false, true, true, true];
+
+  const box = (i) => {
+    const ch = chars[i] || '';
+    const isActive = i === active;
+    return (
+      <span
+        key={i}
+        style={{
+          flex: '1 1 0',
+          minWidth: 0,
+          maxWidth: '46px',
+          aspectRatio: '3 / 4',
+          borderRadius: '10px',
+          display: 'grid',
+          placeItems: 'center',
+          fontSize: 'clamp(16px, 5vw, 22px)',
+          fontWeight: 700,
+          color: UI.navy,
+          background: isActive ? '#FFF7E0' : ch ? '#fff' : UI.cream,
+          border: `2px ${ch || isActive || !optional[i] ? 'solid' : 'dashed'} ${isActive ? UI.orange : ch ? UI.navy : UI.line}`,
+          boxShadow: isActive ? `0 0 0 3px rgba(232,89,12,0.25)` : 'none',
+          transition: 'border-color 0.15s, box-shadow 0.15s',
+        }}
+      >
+        {ch}
+      </span>
+    );
+  };
 
   return (
     <label style={{ position: 'relative', display: 'block', cursor: 'text' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }} aria-hidden="true">
-        {leadBox}
-        <span style={{ width: '4px' }} />
-        {letterBoxes}
-        <span style={{ width: '10px', textAlign: 'center', fontWeight: 800, color: UI.gray }}>–</span>
-        {numBoxes}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', width: '100%' }} aria-hidden="true">
+        {box(0)}
+        <span style={{ flex: '0 0 4px' }} />
+        {box(1)}
+        {box(2)}
+        <span style={{ flex: '0 0 10px', textAlign: 'center', fontWeight: 700, color: UI.gray }}>–</span>
+        {box(3)}
+        {box(4)}
+        {box(5)}
+        {box(6)}
       </div>
+      {/* ช่องกรอกจริง (มองไม่เห็น) รับคีย์บอร์ดมือถือ */}
       <input
         value={raw}
         onChange={(e) => {
-          const v = e.target.value.replace(/[\s\-.]/g, '');
-          if (v === '' || parsePlate(v)) onRaw(v);
+          const val = e.target.value.replace(/[\s\-.]/g, '');
+          if (val === '' || parsePlate(val)) onRaw(val);
         }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         autoFocus={autoFocus}
         autoComplete="off"
         aria-label="เลขทะเบียนรถ เช่น 1กข1234"
         style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', fontSize: '16px' }}
       />
-      <div style={{ fontSize: '12px', color: UI.gray, marginTop: '6px' }}>
+      <div style={{ fontSize: '12px', color: UI.gray, marginTop: '6px', textAlign: 'center' }}>
         พิมพ์ต่อกันได้เลย เช่น 1กข1234 · กล่องเส้นประ = ไม่บังคับ (ป้ายเก่า/ป้ายประมูล)
       </div>
     </label>
@@ -246,7 +276,7 @@ export function ProvincePicker({ value, onChange }) {
       </button>
       {open && (
         <div style={{ border: `2px solid ${UI.navy}`, borderRadius: '12px', background: '#fff', padding: '8px', display: 'grid', gap: '6px' }}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 พิมพ์ค้นหาจังหวัด" autoFocus style={{ ...inputStyle, border: `1px solid ${UI.line}`, padding: '10px 12px' }} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="พิมพ์ค้นหาจังหวัด" autoFocus style={{ ...inputStyle, border: `1px solid ${UI.line}`, padding: '10px 12px' }} />
           <div style={{ maxHeight: '200px', overflowY: 'auto', display: 'grid' }}>
             {list.length === 0 && <div style={{ padding: '10px', color: UI.gray, fontSize: '14px' }}>ไม่พบจังหวัด</div>}
             {list.map((p) => (
@@ -316,10 +346,10 @@ function Slot({ slot, showPlate, selected, onClick }) {
         fontFamily: UI.font,
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-        <strong style={{ fontSize: '15px', color: UI.navy }}>{slot.code}</strong>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', columnGap: '6px', flexWrap: 'wrap' }}>
+        <strong style={{ fontSize: '15px', color: UI.navy, whiteSpace: 'nowrap' }}>{slot.code}</strong>
         <span style={{ fontSize: '13px', fontWeight: 800, color: c.text, whiteSpace: 'nowrap' }}>
-          {slot.busy ? '🚗 ไม่ว่าง' : selected ? '★ เลือกอยู่' : '✓ ว่าง'}
+          {slot.busy ? '✕ ไม่ว่าง' : selected ? '● เลือกอยู่' : '✓ ว่าง'}
         </span>
       </div>
       {showPlate && slot.busy && (
@@ -378,7 +408,7 @@ function FloorBoard({ floors, selected, onSelect, slots, showPlate = false, onSl
               >
                 <div style={{ fontSize: '16px', fontWeight: 800 }}>{f.name}</div>
                 <div style={{ fontSize: '13px', fontWeight: 700, color: active ? '#fff' : full ? UI.busy : UI.free }}>
-                  {full ? '🚗 เต็ม' : `✓ ว่าง ${fFree}`}
+                  {full ? '✕ เต็ม' : `✓ ว่าง ${fFree}`}
                 </div>
               </button>
             );
@@ -390,12 +420,12 @@ function FloorBoard({ floors, selected, onSelect, slots, showPlate = false, onSl
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '13px', fontWeight: 700, color: UI.gray, border: `1px solid ${UI.line}`, background: '#F6F7F9', borderRadius: '8px', padding: '4px 10px' }}>
-              {badgeText || (onSlotClick ? '✏️ แตะช่องเพื่อแก้ไข / ลบ' : 'โหมดดูที่ว่าง (View-Only)')}
+              {badgeText || (onSlotClick ? 'แตะช่องเพื่อแก้ไข / ลบ' : 'โหมดดูที่ว่าง (View-Only)')}
             </span>
           </div>
           <div style={{ display: 'flex', gap: '12px', fontSize: '13px', fontWeight: 800 }}>
             <span style={{ color: UI.free }}>✓ ว่าง</span>
-            <span style={{ color: UI.busy }}>🚗 ไม่ว่าง</span>
+            <span style={{ color: UI.busy }}>✕ ไม่ว่าง</span>
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 70px 1fr', gap: '6px', fontSize: '14px', fontWeight: 800, textAlign: 'center' }}>
@@ -451,7 +481,7 @@ export function OverviewPage({ floors, slotsByFloor = {}, isLiveDb }) {
             onClick={() => setSelectedId(best.id)}
             style={{ background: '#ECFDF5', border: `2px solid ${UI.free}`, borderRadius: '12px', padding: '10px 12px', textAlign: 'left', fontSize: '15px', fontWeight: 700, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}
           >
-            💡 แนะนำ: <span style={{ color: UI.free }}>{best.name}</span> ว่างมากที่สุด ({best.total - best.occupied} ช่อง) — แตะเพื่อดู
+            แนะนำ: <span style={{ color: UI.free }}>{best.name}</span> ว่างมากที่สุด ({best.total - best.occupied} ช่อง) — แตะเพื่อดู
           </button>
         )}
       </div>
@@ -466,7 +496,7 @@ export function OverviewPage({ floors, slotsByFloor = {}, isLiveDb }) {
         <div style={{ borderLeft: '1px solid #475569' }}>
           <div style={{ fontSize: '13px', color: '#CBD5E1' }}>จำนวนที่ว่าง :</div>
           <strong style={{ fontSize: '20px', color: free > 0 ? '#34D399' : '#FB7185' }}>
-            {free > 0 ? `✓ ว่าง ${free} / ${selected.total} ช่อง` : '🚗 เต็ม'}
+            {free > 0 ? `✓ ว่าง ${free} / ${selected.total} ช่อง` : '✕ เต็ม'}
           </strong>
         </div>
       </div>
@@ -497,11 +527,13 @@ function writeCarCache(data) {
   }
 }
 
-export function QrFloorPage({ floor, slots = [], onSubmitParking, onBackOverview, onCheckCar }) {
+// step: เลือกช่องก่อน (selectedSlotCode ว่าง) → กรอกทะเบียน | EXIT_MODE = รถจอดอยู่แล้ว แจ้งนำออก
+export const QR_EXIT_MODE = '__EXIT__';
+
+export function QrFloorPage({ floor, slots = [], onSubmitParking, onBackOverview, onCheckCar, selectedSlotCode = '', onSelectSlot }) {
   const cached = readCarCache();
   const [raw, setRaw] = useState(cached ? cached.raw : '');
   const [province, setProvince] = useState(cached ? cached.province : '');
-  const [selectedSlotCode, setSelectedSlotCode] = useState('');
   const [carStatus, setCarStatus] = useState(cached && cached.status ? cached.status : null);
   const [checking, setChecking] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -530,10 +562,11 @@ export function QrFloorPage({ floor, slots = [], onSubmitParking, onBackOverview
   useEffect(() => {
     if (!selectedSlotCode) return;
     const found = slots.find((s) => s.code === selectedSlotCode);
-    if (!found || found.busy) {
-      setSelectedSlotCode('');
+    if (selectedSlotCode === QR_EXIT_MODE) return;
+    if (slots.length > 0 && (!found || found.busy)) {
+      onSelectSlot('');
     }
-  }, [slots, selectedSlotCode]);
+  }, [slots, selectedSlotCode, onSelectSlot]);
 
   if (!floor) {
     return (
@@ -586,7 +619,7 @@ export function QrFloorPage({ floor, slots = [], onSubmitParking, onBackOverview
         ? { parked: true, floorId: floor.id, floorName: floor.name, slotCode: res.slotCode || selectedSlotCode }
         : { parked: false };
     setCarStatus(status);
-    if (action === 'IN') setSelectedSlotCode('');
+    if (action === 'IN' || action === 'OUT') onSelectSlot('');
     writeCarCache({ raw, province, status, time: Date.now() });
     setMsg({ ok: true, text: res.text });
   };
@@ -614,117 +647,121 @@ export function QrFloorPage({ floor, slots = [], onSubmitParking, onBackOverview
     fontFamily: UI.font,
   });
 
-  return (
-    <div style={{ ...card, padding: '16px', display: 'grid', gap: '14px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-        <span style={{ fontSize: '13px', fontWeight: 800, background: '#FFF1E6', color: UI.orange, padding: '5px 10px', borderRadius: '999px' }}>
-          QR ประจำชั้น {floor.name}
-        </span>
-        <button onClick={onBackOverview} style={{ background: '#fff', border: `2px solid ${UI.navy}`, borderRadius: '10px', padding: '6px 10px', fontSize: '13px', fontWeight: 700, color: UI.navy, cursor: 'pointer' }}>
-          ดูเว็บรวม
-        </button>
-      </div>
+  const exitMode = selectedSlotCode === QR_EXIT_MODE;
+  // ขั้นที่ 1 = เลือกช่องจอด | ขั้นที่ 2 = กรอกทะเบียน (รถที่จอดอยู่แล้วข้ามไปขั้น 2 เพื่อนำรถออก)
+  const step = selectedSlotCode || parked ? 'form' : 'pick';
 
-      <div>
-        <h2 style={{ margin: 0, fontSize: '26px', color: UI.navy }}>{floor.name}</h2>
-        <div style={{ fontSize: '14px', color: UI.gray }}>{floor.sub_label}</div>
-        <div style={{ fontSize: '17px', marginTop: '6px', fontWeight: 800, color: full ? UI.busy : UI.free }}>
-          {full ? '🚗 ที่จอดเต็มแล้ว' : `✓ ว่าง ${free} ที่ จากทั้งหมด ${floor.total} ที่`}
-        </div>
-      </div>
+  const statusBox = plate && (
+    <div style={{ borderRadius: '12px', padding: '10px 12px', fontSize: '15px', fontWeight: 600, background: parked ? UI.busyBg : UI.freeBg, color: parked ? '#BE123C' : UI.free, border: `2px solid ${parked ? UI.busy : UI.freeFill}` }}>
+      {checking
+        ? 'กำลังตรวจสอบสถานะรถ...'
+        : parked
+          ? `${plate} จอดอยู่ที่ ${carStatus.floorName || 'อาคารนี้'}${carStatus.slotCode ? ` ช่อง ${carStatus.slotCode}` : ''}`
+          : carStatus
+            ? exitMode
+              ? `ไม่พบว่า ${plate} จอดอยู่ในอาคาร`
+              : `✓ ${plate} พร้อมเข้าจอด`
+            : `ตรวจสอบสถานะ ${plate} ไม่ได้`}
+    </div>
+  );
 
-      <div style={{ display: 'grid', gap: '8px' }}>
-        <strong style={{ fontSize: '15px', color: UI.navy }}>1. เลขทะเบียนรถ</strong>
-        <PlateInput raw={raw} onRaw={updateRaw} autoFocus={!raw} />
-      </div>
-
-      <div style={{ display: 'grid', gap: '8px' }}>
-        <strong style={{ fontSize: '15px', color: UI.navy }}>2. จังหวัด</strong>
-        <ProvincePicker value={province} onChange={updateProvince} />
-      </div>
-
-      {plate && (
-        <div style={{ borderRadius: '12px', padding: '10px 12px', fontSize: '15px', fontWeight: 700, background: parked ? UI.busyBg : UI.freeBg, color: parked ? '#BE123C' : UI.free, border: `2px solid ${parked ? UI.busy : UI.freeFill}` }}>
-          {checking
-            ? '⏳ กำลังตรวจสอบสถานะรถ...'
-            : parked
-              ? `🚗 ${plate} จอดอยู่ที่ ${carStatus.floorName || 'อาคารนี้'}${carStatus.slotCode ? ` ช่อง ${carStatus.slotCode}` : ''}`
-              : carStatus
-                ? `✓ ${plate} พร้อมเข้าจอด — กรุณาเลือกช่องว่างด้านล่าง`
-                : `⚠️ ตรวจสอบสถานะ ${plate} ไม่ได้`}
-        </div>
-      )}
-
-      {/* ส่วนเลือกช่องจอด (แสดงเมื่อรถยังไม่ได้จอดอยู่) */}
-      {!parked && (
-        <div style={{ background: UI.cream, border: `2px solid ${UI.navy}`, borderRadius: '16px', padding: '12px', display: 'grid', gap: '10px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: '15px', color: UI.navy }}>3. แตะเลือกช่องจอดที่ว่าง</strong>
-            <span style={{ fontSize: '13px', fontWeight: 800, color: selectedSlotCode ? UI.orange : UI.gray }}>
-              {selectedSlotCode ? `เลือกช่อง: ${selectedSlotCode}` : 'ยังไม่เลือกช่อง'}
-            </span>
+  // ===== ขั้นที่ 1: เลือกช่องจอด =====
+  if (step === 'pick') {
+    return (
+      <div style={{ ...card, padding: '16px', display: 'grid', gap: '14px' }}>
+        <div>
+          <span style={{ fontSize: '13px', fontWeight: 700, background: '#FFF1E6', color: UI.orange, padding: '5px 10px', borderRadius: '999px' }}>
+            ขั้นที่ 1 จาก 2 · เลือกช่องจอด
+          </span>
+          <h2 style={{ margin: '10px 0 0', fontSize: '26px', color: UI.navy }}>{floor.name}</h2>
+          <div style={{ fontSize: '14px', color: UI.gray }}>{floor.sub_label}</div>
+          <div style={{ fontSize: '17px', marginTop: '6px', fontWeight: 700, color: full ? UI.busy : UI.free }}>
+            {full ? '✕ ที่จอดเต็มแล้ว' : `✓ ว่าง ${free} ที่ จากทั้งหมด ${floor.total} ที่`}
           </div>
+        </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 56px 1fr', gap: '6px', fontSize: '13px', fontWeight: 800, textAlign: 'center' }}>
+        <div style={{ background: UI.cream, border: `2px solid ${UI.navy}`, borderRadius: '16px', padding: '12px', display: 'grid', gap: '10px' }}>
+          <strong style={{ fontSize: '15px', color: UI.navy }}>แตะเลือกช่องจอดที่ว่าง</strong>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 40px 1fr', gap: '6px', fontSize: '13px', fontWeight: 700, textAlign: 'center' }}>
             <div style={{ background: '#fff', border: `1px solid ${UI.line}`, borderRadius: '8px', padding: '5px' }}>แถวซ้าย (A)</div>
             <div style={{ background: UI.navy, color: '#fff', borderRadius: '8px', padding: '5px 0', fontSize: '12px' }}>เลน</div>
             <div style={{ background: '#fff', border: `1px solid ${UI.line}`, borderRadius: '8px', padding: '5px' }}>แถวขวา (B)</div>
           </div>
-
-          <div style={{ maxHeight: '280px', overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 56px 1fr', gap: '6px', paddingRight: '2px' }}>
+          <div style={{ maxHeight: '360px', overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 40px 1fr', gap: '6px', paddingRight: '2px' }}>
             {Array.from({ length: rows }, (_, i) => {
               const l = leftSlots[i];
               const r = rightSlots[i];
               return (
                 <div key={i} style={{ display: 'contents' }}>
-                  {l ? (
-                    <Slot
-                      slot={l}
-                      selected={selectedSlotCode === l.code}
-                      onClick={l.busy ? undefined : () => setSelectedSlotCode(l.code)}
-                    />
-                  ) : (
-                    <div />
-                  )}
+                  {l ? <Slot slot={l} onClick={l.busy ? undefined : () => onSelectSlot(l.code)} /> : <div />}
                   <div style={{ borderLeft: `2px dashed ${UI.line}`, borderRight: `2px dashed ${UI.line}`, display: 'grid', placeItems: 'center', fontSize: '11px', color: UI.gray }}>
                     {i + 1}
                   </div>
-                  {r ? (
-                    <Slot
-                      slot={r}
-                      selected={selectedSlotCode === r.code}
-                      onClick={r.busy ? undefined : () => setSelectedSlotCode(r.code)}
-                    />
-                  ) : (
-                    <div />
-                  )}
+                  {r ? <Slot slot={r} onClick={r.busy ? undefined : () => onSelectSlot(r.code)} /> : <div />}
                 </div>
               );
             })}
           </div>
         </div>
+
+        <button onClick={() => onSelectSlot(QR_EXIT_MODE)} style={{ background: '#fff', border: `2px solid ${UI.navy}`, borderRadius: '12px', padding: '12px', fontSize: '15px', fontWeight: 700, color: UI.navy, cursor: 'pointer' }}>
+          รถจอดอยู่แล้ว? แจ้งนำรถออก
+        </button>
+      </div>
+    );
+  }
+
+  // ===== ขั้นที่ 2: กรอกทะเบียน =====
+  return (
+    <div style={{ ...card, padding: '16px', display: 'grid', gap: '14px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: '13px', fontWeight: 700, background: '#FFF1E6', color: UI.orange, padding: '5px 10px', borderRadius: '999px' }}>
+          {parked || exitMode ? 'แจ้งนำรถออก' : 'ขั้นที่ 2 จาก 2 · กรอกทะเบียนรถ'}
+        </span>
+        <span style={{ fontSize: '14px', color: UI.gray }}>{floor.name}</span>
+      </div>
+
+      {!parked && !exitMode && (
+        <div style={{ background: UI.freeBg, border: `2px solid ${UI.freeFill}`, borderRadius: '14px', padding: '12px', textAlign: 'center' }}>
+          <div style={{ fontSize: '13px', color: UI.free, fontWeight: 600 }}>ช่องจอดที่เลือก</div>
+          <div style={{ fontSize: '30px', fontWeight: 700, color: UI.navy, lineHeight: 1.2 }}>{selectedSlotCode}</div>
+          <div style={{ fontSize: '12px', color: UI.gray }}>เลือกผิด? กดปุ่มย้อนกลับมุมซ้ายบน</div>
+        </div>
       )}
+
+      <div style={{ display: 'grid', gap: '8px' }}>
+        <strong style={{ fontSize: '15px', color: UI.navy }}>เลขทะเบียนรถ</strong>
+        <PlateInput raw={raw} onRaw={updateRaw} autoFocus={!raw} />
+      </div>
+
+      <div style={{ display: 'grid', gap: '8px' }}>
+        <strong style={{ fontSize: '15px', color: UI.navy }}>จังหวัด</strong>
+        <ProvincePicker value={province} onChange={updateProvince} />
+      </div>
+
+      {statusBox}
 
       {parked ? (
         <button disabled={submitting || checking} onClick={() => handleClick('OUT')} style={bigBtn(UI.busy, '#fff')}>
-          {submitting ? 'กำลังบันทึก...' : `🚗 แจ้งนำรถออก${carStatus.slotCode ? ` (ช่อง ${carStatus.slotCode})` : ''}`}
+          {submitting ? 'กำลังบันทึก...' : `แจ้งนำรถออก${carStatus.slotCode ? ` (ช่อง ${carStatus.slotCode})` : ''}`}
+        </button>
+      ) : exitMode ? (
+        <button onClick={() => onSelectSlot('')} style={bigBtn(UI.yellow, UI.navy)}>
+          ไปเลือกช่องจอดเพื่อเข้าจอด
         </button>
       ) : (
         <button
-          disabled={full || submitting || checking || !selectedSlotCode}
+          disabled={full || submitting || checking || !plate}
           onClick={() => handleClick('IN')}
-          style={{
-            ...bigBtn(full || !selectedSlotCode ? UI.line : UI.yellow, UI.navy),
-            cursor: full || !selectedSlotCode ? 'not-allowed' : 'pointer',
-          }}
+          style={{ ...bigBtn(full || !plate ? UI.line : UI.yellow, UI.navy), cursor: full || !plate ? 'not-allowed' : 'pointer' }}
         >
-          {submitting ? 'กำลังบันทึก...' : selectedSlotCode ? `✓ ยืนยันเข้าจอดช่อง ${selectedSlotCode}` : '✓ เลือกช่องจอดก่อนยืนยัน'}
+          {submitting ? 'กำลังบันทึก...' : `✓ ยืนยันเข้าจอดช่อง ${selectedSlotCode}`}
         </button>
       )}
 
       {msg && (
-        <div role="status" style={{ padding: '11px 12px', borderRadius: '12px', fontSize: '14px', fontWeight: 700, background: msg.ok ? UI.freeBg : UI.busyBg, color: msg.ok ? UI.free : '#BE123C' }}>
-          {msg.ok ? '✓ ' : '⚠️ '}{msg.text}
+        <div role="status" style={{ padding: '11px 12px', borderRadius: '12px', fontSize: '14px', fontWeight: 600, background: msg.ok ? UI.freeBg : UI.busyBg, color: msg.ok ? UI.free : '#BE123C' }}>
+          {msg.ok ? '✓ ' : ''}{msg.text}
         </div>
       )}
     </div>
@@ -752,7 +789,7 @@ function SlotEditModal({ slot, busyWork, onClose, onSavePlate, onDelete, onAdd }
           <div style={{ flex: 1 }}>
             <strong style={{ fontSize: '20px', color: UI.navy, display: 'block' }}>ช่องจอด {slot.code}</strong>
             <span style={{ fontSize: '14px', fontWeight: 700, color: slot.busy ? UI.busy : UI.free }}>
-              สถานะ: {slot.busy ? `🚗 ไม่ว่าง · ${slot.plate || 'ไม่ระบุทะเบียน'}` : '✓ ว่าง'}
+              สถานะ: {slot.busy ? `ไม่ว่าง · ${slot.plate || 'ไม่ระบุทะเบียน'}` : '✓ ว่าง'}
             </span>
           </div>
           <button onClick={onClose} aria-label="ปิด" style={{ ...card, boxShadow: 'none', borderRadius: '10px', width: '38px', height: '38px', fontSize: '18px', fontWeight: 800, color: UI.navy, cursor: 'pointer' }}>
@@ -761,21 +798,21 @@ function SlotEditModal({ slot, busyWork, onClose, onSavePlate, onDelete, onAdd }
         </div>
 
         <strong style={{ fontSize: '14px', color: UI.navy }}>เลขทะเบียนรถ (ตามจริง)</strong>
-        <PlateInput raw={raw} onRaw={setRaw} />
+        <PlateInput raw={raw} onRaw={setRaw} autoFocus />
         <ProvincePicker value={province} onChange={setProvince} />
 
         {slot.busy ? (
           <>
             <button disabled={busyWork || !plate} onClick={() => onSavePlate(plate)} style={{ ...btn, background: UI.yellow, opacity: plate ? 1 : 0.6 }}>
-              ✏️ บันทึกทะเบียนที่แก้ไข
+              บันทึกทะเบียนที่แก้ไข
             </button>
             <button disabled={busyWork} onClick={onDelete} style={{ ...btn, background: UI.busyBg, color: '#BE123C', borderColor: UI.busy, boxShadow: `3px 3px 0 ${UI.busy}` }}>
-              🗑️ ลบข้อมูล / คืนเป็นช่องว่าง
+              ลบข้อมูล / คืนเป็นช่องว่าง
             </button>
           </>
         ) : (
           <button disabled={busyWork || !plate} onClick={() => onAdd(plate)} style={{ ...btn, background: UI.yellow, opacity: plate ? 1 : 0.6 }}>
-            🚗 บันทึกว่ามีรถจอดช่องนี้
+            บันทึกว่ามีรถจอดช่องนี้
           </button>
         )}
         <div style={{ fontSize: '12px', color: UI.gray }}>การเปลี่ยนสถานะจะอัปเดตลงฐานข้อมูลและซิงก์ทุกหน้าจอทันที</div>
@@ -795,7 +832,7 @@ export function StaffPage({ staff, onLogout, floors = [], slotsByFloor = {}, onS
       <div style={{ ...card, padding: '18px', display: 'grid', gap: '12px', textAlign: 'center' }}>
         <strong style={{ fontSize: '18px' }}>กรุณาลงทะเบียนเจ้าหน้าที่ก่อน</strong>
         <button onClick={onRequestLogin} style={{ ...card, boxShadow: `3px 3px 0 ${UI.navy}`, background: UI.yellow, padding: '12px', fontWeight: 800, fontSize: '16px', color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}>
-          🛡️ ลงทะเบียนสำหรับเจ้าหน้าที่
+          ลงทะเบียนสำหรับเจ้าหน้าที่
         </button>
       </div>
     );
@@ -814,7 +851,7 @@ export function StaffPage({ staff, onLogout, floors = [], slotsByFloor = {}, onS
     const res = await onEditSlotPlate(selected.id, editing.code, editing.logId, plate);
     setBusyWork(false);
     if (res && res.error) {
-      toast('⚠️ ' + res.error);
+      toast('' + res.error);
       return;
     }
     setEditing(null);
@@ -833,7 +870,7 @@ export function StaffPage({ staff, onLogout, floors = [], slotsByFloor = {}, onS
     });
     setBusyWork(false);
     if (res && res.error) {
-      toast('⚠️ ' + res.error);
+      toast('' + res.error);
       return;
     }
     setEditing(null);
@@ -851,7 +888,7 @@ export function StaffPage({ staff, onLogout, floors = [], slotsByFloor = {}, onS
     });
     setBusyWork(false);
     if (res && res.error) {
-      toast('⚠️ ' + res.error);
+      toast('' + res.error);
       return;
     }
     setEditing(null);

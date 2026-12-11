@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_FLOORS, supabase } from './data';
-import { LandingPage, OverviewPage, QrFloorPage, StaffLoginModal, StaffPage, UI } from './ViewPages';
+import { LandingPage, OverviewPage, QR_EXIT_MODE, QrFloorPage, StaffLoginModal, StaffPage, UI } from './ViewPages';
 
 function getFloorFromQuery() {
   const params = new URLSearchParams(window.location.search);
@@ -24,6 +24,8 @@ export default function App() {
   const [entered, setEntered] = useState(() => Boolean(getFloorFromQuery()));
   const [loginOpen, setLoginOpen] = useState(false);
   const [toast, setToast] = useState('');
+  // หน้า QR: ช่องจอดที่เลือก ('' = ยังอยู่ขั้นเลือกช่อง)
+  const [qrSlot, setQrSlot] = useState('');
 
   const showToast = (text) => {
     setToast(text);
@@ -42,14 +44,20 @@ export default function App() {
     showToast(`ลงทะเบียนเจ้าหน้าที่ ${user.name} สำเร็จ เข้าสู่ระบบปฏิบัติงาน`);
   };
 
+  // ปุ่มย้อนกลับบน Header (หน้า QR ขั้นกรอกทะเบียน → กลับไปเลือกช่องจอดใหม่)
   const goBack = () => {
+    if (qrFloorId && qrSlot) return setQrSlot('');
     if (qrFloorId) return backToOverview();
     if (showStaff) return setShowStaff(false);
     setEntered(false);
   };
 
   const pageTitle = qrFloorId
-    ? 'บันทึกเข้า-ออก (QR)'
+    ? qrSlot === QR_EXIT_MODE
+      ? 'แจ้งนำรถออก'
+      : qrSlot
+        ? 'กรอกทะเบียนรถ'
+        : 'เลือกช่องจอด'
     : showStaff
       ? 'ระบบปฏิบัติการเจ้าหน้าที่'
       : entered
@@ -346,7 +354,8 @@ export default function App() {
   return (
     <div style={{ colorScheme: 'light', textAlign: 'left', minHeight: '100vh', background: '#EDE6DC', fontFamily: UI.font, color: UI.navy, display: 'flex', justifyContent: 'center', padding: '16px 10px' }}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap" />
-      <style>{'button, input, select, textarea { font-family: inherit; }'}</style>
+      {/* ให้หัวข้อ ปุ่ม และช่องกรอกใช้ฟอนต์ Kanit เดียวกันทั้งเว็บ (index.css ตั้ง h1/h2 เป็นฟอนต์อื่น) */}
+      <style>{'h1, h2, h3, h4, strong, button, input, select, textarea { font-family: inherit; } h1, h2 { letter-spacing: normal; }'}</style>
       <div style={{ width: '100%', maxWidth: '560px', minHeight: 'calc(100vh - 32px)', background: UI.cream, border: `2px solid ${UI.navy}`, borderRadius: '24px', boxShadow: `6px 6px 0 ${UI.navy}`, overflow: 'hidden' }}>
         <header style={{ position: 'sticky', top: 0, zIndex: 10, background: '#ffffff', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '10px', borderBottom: `2px solid ${UI.navy}` }}>
           {onLanding ? (
@@ -368,6 +377,8 @@ export default function App() {
               onSubmitParking={handleSubmitParking}
               onBackOverview={backToOverview}
               onCheckCar={checkCarStatus}
+              selectedSlotCode={qrSlot}
+              onSelectSlot={setQrSlot}
             />
           ) : showStaff ? (
             <StaffPage
