@@ -916,10 +916,141 @@ function SlotEditModal({ slot, busyWork, onClose, onSavePlate, onDelete, onAdd }
   );
 }
 
+// ===== รายงานประวัติการจอดรถรายวัน (เจ้าหน้าที่) =====
+// จับคู่รายการ "เข้าจอด" กับ "นำรถออก" ของทะเบียนเดียวกัน → 1 แถว = รถ 1 คัน 1 ครั้ง
+function todayStr() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function fmtTime(ms) {
+  if (!ms) return '-';
+  return new Date(Number(ms)).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+}
+
+export function pairParkingLogs(rows) {
+  const sorted = [...rows].sort((a, b) => Number(a.created_at) - Number(b.created_at));
+  const records = [];
+  const open = {}; // ทะเบียน → แถวที่ยังไม่ออก
+  for (const row of sorted) {
+    if (row.action === 'IN') {
+      const rec = { id: row.id, plate: row.plate, floor: row.floor_name, slot: row.slot_code, inAt: row.created_at, outAt: null };
+      records.push(rec);
+      open[row.plate] = rec;
+    } else if (row.action === 'OUT' && open[row.plate]) {
+      open[row.plate].outAt = row.created_at;
+      delete open[row.plate];
+    }
+  }
+  return records;
+}
+
+function ReportModal({ onClose, onLoadDay }) {
+  const [date, setDate] = useState(todayStr());
+  const [state, setState] = useState({ loading: true, records: [], error: '' });
+
+  useEffect(() => {
+    let alive = true;
+    setState((s) => ({ ...s, loading: true, error: '' }));
+    onLoadDay(date).then((res) => {
+      if (!alive) return;
+      if (res.error) setState({ loading: false, records: [], error: res.error });
+      else setState({ loading: false, records: pairParkingLogs(res.rows).filter((r) => isSameDay(r.inAt, date)), error: '' });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [date, onLoadDay]);
+
+  const { loading, records, error } = state;
+  const stillParked = records.filter((r) => !r.outAt).length;
+  const th = { padding: '8px 6px', fontSize: '12px', fontWeight: 700, color: '#fff', background: UI.navy, textAlign: 'left', position: 'sticky', top: 0 };
+  const td = { padding: '8px 6px', fontSize: '13px', borderBottom: `1px solid ${UI.line}`, verticalAlign: 'top' };
+
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(30,42,58,0.55)', display: 'grid', placeItems: 'center', padding: '12px' }}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="รายงานประวัติการจอดรถ"
+        onClick={(e) => e.stopPropagation()}
+        style={{ ...card, boxShadow: `6px 6px 0 ${UI.orange}`, width: '100%', maxWidth: '520px', maxHeight: '90dvh', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px', fontFamily: UI.font, textAlign: 'left' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+          <div style={{ flex: 1 }}>
+            <strong style={{ fontSize: '19px', color: UI.navy, display: 'block' }}>รายงานประวัติการจอดรถ</strong>
+            <span style={{ fontSize: '13px', color: UI.gray }}>สรุปรายวัน · เลือกวันที่เพื่อดูย้อนหลัง</span>
+          </div>
+          <button onClick={onClose} aria-label="ปิด" style={{ ...card, boxShadow: 'none', borderRadius: '10px', width: '38px', height: '38px', fontSize: '18px', fontWeight: 800, color: UI.navy, cursor: 'pointer' }}>
+            ✕
+          </button>
+        </div>
+
+        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 600, color: UI.navy, flexShrink: 0 }}>
+          วันที่
+          <input type="date" value={date} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ ...inputStyle, padding: '8px 10px', flex: 1 }} />
+        </label>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', flexShrink: 0 }}>
+          {[
+            ['เข้าจอดทั้งหมด', records.length, UI.navy],
+            ['นำออกแล้ว', records.length - stillParked, UI.free],
+            ['ยังจอดอยู่', stillParked, UI.busy],
+          ].map(([label, n, color]) => (
+            <div key={label} style={{ background: UI.cream, border: `1px solid ${UI.line}`, borderRadius: '10px', padding: '6px', textAlign: 'center' }}>
+              <div style={{ fontSize: '12px', color: UI.gray }}>{label}</div>
+              <strong style={{ fontSize: '20px', color }}>{n}</strong>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ flex: 1, minHeight: '120px', overflow: 'auto', overscrollBehavior: 'contain', border: `2px solid ${UI.navy}`, borderRadius: '12px' }}>
+          {loading ? (
+            <div style={{ padding: '16px', textAlign: 'center', color: UI.gray }}>กำลังโหลดข้อมูล...</div>
+          ) : error ? (
+            <div style={{ padding: '16px', textAlign: 'center', color: UI.busy }}>{error}</div>
+          ) : records.length === 0 ? (
+            <div style={{ padding: '16px', textAlign: 'center', color: UI.gray }}>ไม่มีรายการจอดรถในวันนี้</div>
+          ) : (
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  <th style={th}>เวลาเข้า</th>
+                  <th style={th}>ทะเบียน - จังหวัด</th>
+                  <th style={th}>ชั้น / ช่อง</th>
+                  <th style={th}>เวลาออก</th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.map((r) => (
+                  <tr key={r.id}>
+                    <td style={td}>{fmtTime(r.inAt)}</td>
+                    <td style={{ ...td, fontWeight: 600 }}>{r.plate}</td>
+                    <td style={td}>{r.floor}{r.slot ? ` · ${r.slot}` : ''}</td>
+                    <td style={{ ...td, color: r.outAt ? UI.navy : UI.busy, fontWeight: r.outAt ? 400 : 700 }}>{r.outAt ? fmtTime(r.outAt) : 'ยังจอดอยู่'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function isSameDay(ms, dateStr) {
+  const d = new Date(Number(ms));
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` === dateStr;
+}
+
 // ===== หน้าระบบปฏิบัติการเจ้าหน้าที่ =====
-export function StaffPage({ staff, onLogout, floors = [], slotsByFloor = {}, onSubmitParking, onEditSlotPlate, onToast, onRequestLogin }) {
+export function StaffPage({ staff, onLogout, onLoadDayLogs, floors = [], slotsByFloor = {}, onSubmitParking, onEditSlotPlate, onToast, onRequestLogin }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [showReport, setShowReport] = useState(false);
   const [busyWork, setBusyWork] = useState(false);
 
   if (!staff) {
@@ -997,9 +1128,14 @@ export function StaffPage({ staff, onLogout, floors = [], slotsByFloor = {}, onS
       <div style={{ ...card, boxShadow: `4px 4px 0 ${UI.orange}`, padding: '10px 12px', display: 'grid', gap: '8px', flexShrink: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
           <strong style={{ fontSize: '17px' }}><span style={{ color: UI.freeFill }}>●</span> {staff.name}</strong>
-          <button onClick={onLogout} style={{ background: UI.busy, color: '#fff', border: `2px solid ${UI.navy}`, borderRadius: '10px', padding: '6px 12px', fontSize: '14px', fontWeight: 800, cursor: 'pointer', fontFamily: UI.font }}>
-            ออกเวร
-          </button>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <button onClick={() => setShowReport(true)} style={{ background: UI.yellow, color: UI.navy, border: `2px solid ${UI.navy}`, borderRadius: '10px', padding: '6px 12px', fontSize: '14px', fontWeight: 800, cursor: 'pointer', fontFamily: UI.font, whiteSpace: 'nowrap' }}>
+              รายงาน
+            </button>
+            <button onClick={onLogout} style={{ background: UI.busy, color: '#fff', border: `2px solid ${UI.navy}`, borderRadius: '10px', padding: '6px 12px', fontSize: '14px', fontWeight: 800, cursor: 'pointer', fontFamily: UI.font, whiteSpace: 'nowrap' }}>
+              ออกเวร
+            </button>
+          </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
           <div style={stat}>
@@ -1023,6 +1159,8 @@ export function StaffPage({ staff, onLogout, floors = [], slotsByFloor = {}, onS
           onSlotClick={setEditing}
         />
       )}
+
+      {showReport && onLoadDayLogs && <ReportModal onClose={() => setShowReport(false)} onLoadDay={onLoadDayLogs} />}
 
       {editing && (
         <SlotEditModal

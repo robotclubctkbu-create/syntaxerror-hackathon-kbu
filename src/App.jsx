@@ -312,6 +312,25 @@ export default function App() {
     return {};
   };
 
+  // รายงานรายวัน: ดึง parking_logs ของวันที่เลือก (+7 วันถัดไป เพื่อหาเวลาออกของรถที่เข้าวันนั้น)
+  const loadDayLogs = useCallback(async (dateStr) => {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const start = new Date(y, m - 1, d).getTime();
+    const end = start + 8 * 24 * 60 * 60 * 1000;
+    if (!supabase) {
+      return { rows: logs.filter((l) => Number(l.created_at) >= start && Number(l.created_at) < end) };
+    }
+    const { data, error } = await supabase
+      .from('parking_logs')
+      .select('id, plate, floor_name, slot_code, action, created_at')
+      .gte('created_at', start)
+      .lt('created_at', end)
+      .order('created_at', { ascending: true })
+      .limit(2000);
+    if (error) return { error: 'โหลดรายงานไม่สำเร็จ: ' + error.message };
+    return { rows: data || [] };
+  }, [logs]);
+
   const handleVerify = async (id, status) => {
     if (!supabase) return;
     await supabase.from('parking_logs').update({ status }).eq('id', id);
@@ -359,7 +378,7 @@ export default function App() {
       <div style={{ width: '100%', maxWidth: '560px', height: '100%', display: 'flex', flexDirection: 'column', background: UI.cream, border: `2px solid ${UI.navy}`, borderRadius: '24px', boxShadow: `6px 6px 0 ${UI.navy}`, overflow: 'hidden' }}>
         <header style={{ flexShrink: 0, zIndex: 10, background: '#ffffff', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '10px', borderBottom: `2px solid ${UI.navy}` }}>
           {onLanding ? (
-            <span style={{ width: '38px', height: '38px', borderRadius: '10px', background: UI.orange, color: '#fff', border: `2px solid ${UI.navy}`, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '18px' }}>P</span>
+            <img src="/favicon.svg" alt="KBU Parking" width="38" height="38" style={{ display: 'block', borderRadius: '10px' }} />
           ) : (
             <button onClick={goBack} aria-label="ย้อนกลับ" style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#fff', color: UI.navy, border: `2px solid ${UI.navy}`, boxShadow: `2px 2px 0 ${UI.navy}`, fontWeight: 800, fontSize: '20px', cursor: 'pointer', fontFamily: UI.font }}>‹</button>
           )}
@@ -389,6 +408,7 @@ export default function App() {
               onLogout={() => { setStaff(null); setReport(null); setShowStaff(false); showToast('ออกเวรเรียบร้อย'); }}
               onSubmitParking={handleSubmitParking}
               onEditSlotPlate={handleEditSlotPlate}
+              onLoadDayLogs={loadDayLogs}
               onToast={showToast}
               onVerify={handleVerify}
               onSendReport={handleSendReport}
