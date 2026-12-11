@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_FLOORS, supabase } from './data';
-import { LandingPage, OverviewPage, QrFloorPage, StaffPage, UI } from './ViewPages';
+import { LandingPage, OverviewPage, QrFloorPage, StaffLoginModal, StaffPage, UI } from './ViewPages';
 
 function getFloorFromQuery() {
   const params = new URLSearchParams(window.location.search);
@@ -23,6 +23,37 @@ export default function App() {
   const [report, setReport] = useState(null);
   // หน้าแรก (Landing): ถ้าเปิดจาก QR ข้ามหน้าแรกไปเลย
   const [entered, setEntered] = useState(() => Boolean(getFloorFromQuery()));
+  // ป๊อปอัปลงทะเบียนเจ้าหน้าที่ + แจ้งเตือนสั้นๆ (Toast)
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [toast, setToast] = useState('');
+
+  const showToast = (text) => {
+    setToast(text);
+    setTimeout(() => setToast(''), 2500);
+  };
+
+  // ปุ่มเจ้าหน้าที่: ถ้าลงทะเบียนแล้วเข้าหน้าเจ้าหน้าที่เลย ถ้ายังให้เปิดป๊อปอัป
+  const openStaff = () => {
+    if (staff) setShowStaff(true);
+    else setLoginOpen(true);
+  };
+
+  const handleStaffLogin = (user) => {
+    setStaff(user);
+    setLoginOpen(false);
+    setShowStaff(true);
+    showToast(`ลงทะเบียนเจ้าหน้าที่ ${user.name} สำเร็จ เข้าสู่ระบบปฏิบัติงาน`);
+  };
+
+  // ปุ่มย้อนกลับบน Header
+  const goBack = () => {
+    if (qrFloorId) return backToOverview();
+    if (showStaff) return setShowStaff(false);
+    setEntered(false);
+  };
+
+  const pageTitle = qrFloorId ? 'บันทึกเข้า-ออก (QR)' : showStaff ? 'ระบบปฏิบัติการเจ้าหน้าที่' : entered ? 'ดูที่ว่างแต่ละชั้น' : 'KBU Smart Parking';
+  const onLanding = !qrFloorId && !showStaff && !entered;
 
   const fetchAllData = async () => {
     if (!supabase) return;
@@ -153,23 +184,22 @@ export default function App() {
   const currentFloor = qrFloorId ? floors.find((f) => f.id === qrFloorId) || null : null;
 
   return (
-    <div style={{ colorScheme: 'light', minHeight: '100vh', background: '#EDE6DC', fontFamily: UI.font, color: UI.navy, display: 'flex', justifyContent: 'center', padding: '16px 10px' }}>
-      {/* ฟอนต์ Prompt จาก Google Fonts (ถ้าไม่มีเน็ตจะใช้ฟอนต์สำรอง) */}
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700;800&display=swap" />
+    <div style={{ colorScheme: 'light', textAlign: 'left', minHeight: '100vh', background: '#EDE6DC', fontFamily: UI.font, color: UI.navy, display: 'flex', justifyContent: 'center', padding: '16px 10px' }}>
+      {/* ฟอนต์ Kanit จาก Google Fonts (ถ้าไม่มีเน็ตจะใช้ฟอนต์สำรอง) */}
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap" />
+      {/* ให้ปุ่ม/ช่องกรอกใช้ฟอนต์เดียวกับทั้งหน้า (ค่าเริ่มต้นของเบราว์เซอร์ไม่สืบทอดฟอนต์) */}
+      <style>{'button, input, select, textarea { font-family: inherit; }'}</style>
       <div style={{ width: '100%', maxWidth: '560px', minHeight: 'calc(100vh - 32px)', background: UI.cream, border: `2px solid ${UI.navy}`, borderRadius: '24px', boxShadow: `6px 6px 0 ${UI.navy}`, overflow: 'hidden' }}>
-        <header style={{ position: 'sticky', top: 0, zIndex: 10, background: '#ffffff', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', borderBottom: `2px solid ${UI.navy}` }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }} onClick={backToOverview}>
-            <span style={{ width: '36px', height: '36px', borderRadius: '10px', background: UI.orange, color: '#fff', border: `2px solid ${UI.navy}`, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '18px' }}>P</span>
-            <div>
-              <strong style={{ fontSize: '17px', display: 'block', lineHeight: 1.2 }}>KBU Smart Parking</strong>
-              <span style={{ fontSize: '12px', color: UI.gray }}>{qrFloorId ? `QR ${qrFloorId}` : showStaff ? 'เจ้าหน้าที่' : 'อาคารจอดรถหลัก'}</span>
-            </div>
-          </div>
-          {!showStaff && !qrFloorId && (
-            <button onClick={() => setShowStaff(true)} style={{ background: UI.navy, color: '#fff', border: 'none', borderRadius: '999px', padding: '8px 14px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', boxShadow: `3px 3px 0 ${UI.orange}`, fontFamily: UI.font, whiteSpace: 'nowrap' }}>
-              🛡️ เจ้าหน้าที่
-            </button>
+        <header style={{ position: 'sticky', top: 0, zIndex: 10, background: '#ffffff', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '10px', borderBottom: `2px solid ${UI.navy}` }}>
+          {onLanding ? (
+            <span style={{ width: '38px', height: '38px', borderRadius: '10px', background: UI.orange, color: '#fff', border: `2px solid ${UI.navy}`, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '18px' }}>P</span>
+          ) : (
+            <button onClick={goBack} aria-label="ย้อนกลับ" style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#fff', color: UI.navy, border: `2px solid ${UI.navy}`, boxShadow: `2px 2px 0 ${UI.navy}`, fontWeight: 800, fontSize: '20px', cursor: 'pointer', fontFamily: UI.font }}>‹</button>
           )}
+          <div>
+            <strong style={{ fontSize: '18px', display: 'block', lineHeight: 1.2 }}>{pageTitle}</strong>
+            <span style={{ fontSize: '13px', color: UI.gray }}>อาคารจอดรถหลัก · โซน 3A – 6B</span>
+          </div>
         </header>
 
         <main style={{ padding: '12px' }}>
@@ -178,8 +208,9 @@ export default function App() {
           ) : showStaff ? (
             <StaffPage
               staff={staff}
-              onLogin={setStaff}
-              onLogout={() => { setStaff(null); setReport(null); }}
+              floors={floors}
+              onRequestLogin={() => setLoginOpen(true)}
+              onLogout={() => { setStaff(null); setReport(null); setShowStaff(false); showToast('ออกเวรเรียบร้อย'); }}
               logs={logs}
               onVerify={handleVerify}
               onSendReport={handleSendReport}
@@ -188,17 +219,24 @@ export default function App() {
               onResetAll={handleResetAll}
             />
           ) : !entered ? (
-            <LandingPage onEnter={() => setEntered(true)} onOpenStaff={() => setShowStaff(true)} />
+            <LandingPage onEnter={() => setEntered(true)} onOpenStaff={openStaff} />
           ) : (
             <OverviewPage
               floors={floors}
               isLiveDb={Boolean(supabase)}
-              onOpenStaff={() => setShowStaff(true)}
-              onBack={() => setEntered(false)}
+              onOpenStaff={openStaff}
             />
           )}
         </main>
       </div>
+
+      {loginOpen && <StaffLoginModal onClose={() => setLoginOpen(false)} onLogin={handleStaffLogin} />}
+
+      {toast && (
+        <div role="status" style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 60, background: UI.navy, color: '#fff', border: `2px solid ${UI.orange}`, boxShadow: `4px 4px 0 ${UI.orange}`, borderRadius: '14px', padding: '12px 16px', fontSize: '15px', fontWeight: 700, maxWidth: '90vw' }}>
+          <span style={{ color: UI.freeFill }}>●</span> {toast}
+        </div>
+      )}
     </div>
   );
 }

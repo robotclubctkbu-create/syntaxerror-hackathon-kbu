@@ -1,38 +1,50 @@
 import { useState } from 'react';
 import { SHIFTS, STAFF_USERS } from './data';
 
-// ===== ธีมสี (ใช้ร่วมกันทั้งหน้า) =====
-// ว่าง = น้ำเงิน + ✓ + คำว่า "ว่าง" | ไม่ว่าง = ส้มเข้ม + 🚗 + คำว่า "ไม่ว่าง"
-// (ไม่ใช้เขียว-แดง เพื่อให้คนตาบอดสีแยกออก — ชุดสี Okabe-Ito)
+// ===== ธีมสี (ตามภาพทีม UI) =====
+// ว่าง = เขียว + ✓ + คำว่า "ว่าง" | ไม่ว่าง = แดง + 🚗 + คำว่า "ไม่ว่าง"
+// (มีไอคอน + คำกำกับทุกจุด คนตาบอดสีจึงยังอ่านสถานะได้)
 export const UI = {
   navy: '#1E2A3A',
   cream: '#FAF6EF',
   orange: '#E8590C',
   yellow: '#FACC15',
-  free: '#0072B2',
-  freeBg: '#E6F1F8',
-  busy: '#D55E00',
-  busyBg: '#FBE3D6',
+  free: '#059669', // ข้อความ "ว่าง"
+  freeFill: '#10B981', // พื้นช่องว่าง
+  busy: '#E11D48', // ข้อความ "ไม่ว่าง"
+  busyBg: '#FFE4E6', // พื้นช่องไม่ว่าง
   gray: '#5B6573',
   line: '#D9DEE5',
-  font: "'Prompt', 'Leelawadee UI', 'Segoe UI', sans-serif",
+  font: "'Kanit', 'Leelawadee UI', 'Segoe UI', sans-serif",
 };
 
 // การ์ดขอบดำ + เงาทึบ (ตามสไตล์ทีม UI)
-const card = {
+export const card = {
   background: '#ffffff',
   border: `2px solid ${UI.navy}`,
   borderRadius: '20px',
   boxShadow: `4px 4px 0 ${UI.navy}`,
 };
 
+const inputStyle = {
+  padding: '12px 14px',
+  borderRadius: '12px',
+  border: `2px solid ${UI.navy}`,
+  fontSize: '16px',
+  background: '#fff',
+  color: UI.navy,
+  fontFamily: UI.font,
+};
+
 // ===== หน้าแรก: อาคารจอดรถหลัก =====
 export function LandingPage({ onEnter, onOpenStaff }) {
   return (
     <div style={{ display: 'grid', gap: '18px', justifyItems: 'center', textAlign: 'center', padding: '28px 6px' }}>
-      <div>
+      <div style={{ display: 'grid', gap: '8px', justifyItems: 'center' }}>
         <h1 style={{ margin: 0, fontSize: '32px', fontWeight: 800, color: UI.navy }}>อาคารจอดรถหลัก</h1>
-        <div style={{ fontSize: '18px', fontWeight: 700, color: UI.orange }}>(KBU Smart Parking)</div>
+        <span style={{ fontSize: '15px', fontWeight: 800, color: UI.orange, background: '#FFF1E6', border: '1px solid #FDBA74', borderRadius: '8px', padding: '4px 12px', letterSpacing: '0.5px' }}>
+          KBU SMART PARKING
+        </span>
       </div>
 
       {/* ภาพประกอบอาคาร (Inline SVG ไม่ต้องลงไลบรารี) */}
@@ -44,17 +56,18 @@ export function LandingPage({ onEnter, onOpenStaff }) {
           {[52, 76, 100].map((y) => (
             <g key={y}>
               <rect x="74" y={y} width="92" height="16" rx="4" fill="#fff" stroke={UI.navy} strokeWidth="2" />
-              <circle cx="86" cy={y + 8} r="3.5" fill={UI.free} />
+              <circle cx="86" cy={y + 8} r="3.5" fill={UI.freeFill} />
               <circle cx="98" cy={y + 8} r="3.5" fill={UI.busy} />
               <rect x="110" y={y + 5} width="46" height="6" rx="3" fill="#FDBA74" />
             </g>
           ))}
           <rect x="102" y="122" width="36" height="28" rx="4" fill={UI.navy} />
+          <rect x="108" y="127" width="24" height="7" rx="2" fill={UI.freeFill} />
           <rect x="20" y="150" width="220" height="10" rx="5" fill={UI.navy} />
           <rect x="22" y="124" width="46" height="18" rx="6" fill={UI.orange} stroke={UI.navy} strokeWidth="2.5" />
           <circle cx="32" cy="144" r="5" fill={UI.navy} />
           <circle cx="58" cy="144" r="5" fill={UI.navy} />
-          <circle cx="218" cy="26" r="9" fill={UI.yellow} />
+          <circle cx="218" cy="26" r="9" fill={UI.yellow} stroke={UI.navy} strokeWidth="2" />
         </svg>
       </div>
 
@@ -62,14 +75,74 @@ export function LandingPage({ onEnter, onOpenStaff }) {
         onClick={onEnter}
         style={{ ...card, width: '100%', maxWidth: '380px', background: UI.yellow, padding: '16px', fontSize: '20px', fontWeight: 800, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}
       >
-        เข้าสู่อาคารจอดรถ →
+        เข้าสู่อาคารจอดรถ ➜
       </button>
       <button
         onClick={onOpenStaff}
-        style={{ width: '100%', maxWidth: '380px', background: '#fff', border: `2px solid ${UI.navy}`, borderRadius: '16px', padding: '12px', fontSize: '15px', fontWeight: 700, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}
+        style={{ ...card, boxShadow: `3px 3px 0 ${UI.navy}`, width: '100%', maxWidth: '380px', borderRadius: '16px', padding: '12px', fontSize: '15px', fontWeight: 700, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}
       >
         🛡️ ลงทะเบียนสำหรับเจ้าหน้าที่
       </button>
+    </div>
+  );
+}
+
+// ===== ป๊อปอัปลงทะเบียนเจ้าหน้าที่ =====
+// ตรวจรหัสจาก STAFF_USERS ใน data.js (ข้อมูลจำลอง)
+// จุดเชื่อมต่อ Supabase Auth (อนาคต): เปลี่ยนเป็นล็อกอินจริงด้วยบัญชีเจ้าหน้าที่
+export function StaffLoginModal({ onClose, onLogin }) {
+  const [staffId, setStaffId] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [err, setErr] = useState('');
+
+  const submit = (e) => {
+    e.preventDefault();
+    const found = STAFF_USERS.find((u) => u.id.toLowerCase() === staffId.trim().toLowerCase());
+    if (!found) {
+      setErr('ไม่พบรหัสเจ้าหน้าที่นี้ในระบบ (ทดสอบ: KBU-SEC-01)');
+      return;
+    }
+    onLogin({ ...found, name: fullName.trim() || found.name });
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(30,42,58,0.55)', display: 'grid', placeItems: 'center', padding: '16px' }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="ลงทะเบียนสำหรับเจ้าหน้าที่"
+        onClick={(e) => e.stopPropagation()}
+        style={{ ...card, boxShadow: `6px 6px 0 ${UI.orange}`, width: '100%', maxWidth: '420px', padding: '16px', display: 'grid', gap: '14px', fontFamily: UI.font }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span style={{ width: '40px', height: '40px', borderRadius: '10px', background: UI.navy, display: 'grid', placeItems: 'center', fontSize: '20px' }}>🛡️</span>
+          <div style={{ flex: 1 }}>
+            <strong style={{ fontSize: '18px', color: UI.navy, display: 'block' }}>ลงทะเบียนสำหรับเจ้าหน้าที่</strong>
+            <span style={{ fontSize: '13px', color: UI.gray }}>บันทึกจุดตรวจ รปภ. ประจำเวร</span>
+          </div>
+          <button onClick={onClose} aria-label="ปิด" style={{ ...card, boxShadow: 'none', borderRadius: '10px', width: '38px', height: '38px', fontSize: '18px', fontWeight: 800, color: UI.navy, cursor: 'pointer' }}>
+            ✕
+          </button>
+        </div>
+
+        <form onSubmit={submit} style={{ background: UI.cream, border: `2px solid ${UI.navy}`, borderRadius: '14px', padding: '14px', display: 'grid', gap: '10px' }}>
+          <label style={{ display: 'grid', gap: '6px', fontSize: '14px', fontWeight: 700, color: UI.navy }}>
+            รหัสเจ้าหน้าที่
+            <input value={staffId} onChange={(e) => setStaffId(e.target.value)} placeholder="เช่น KBU-SEC-01" style={inputStyle} autoFocus />
+          </label>
+          <label style={{ display: 'grid', gap: '6px', fontSize: '14px', fontWeight: 700, color: UI.navy }}>
+            ชื่อ-นามสกุล
+            <input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="เช่น สมชาย ใจดี" style={inputStyle} />
+          </label>
+          {err && <div style={{ color: UI.busy, fontSize: '13px', fontWeight: 700 }}>⚠️ {err}</div>}
+          <button type="submit" style={{ ...card, boxShadow: `3px 3px 0 ${UI.navy}`, background: UI.yellow, padding: '13px', fontSize: '16px', fontWeight: 800, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}>
+            ยืนยันลงทะเบียนเจ้าหน้าที่ปฏิบัติงาน
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
@@ -112,8 +185,9 @@ function Slot({ slot }) {
     <div
       aria-label={`${slot.code} ${slot.busy ? 'ไม่ว่าง' : 'ว่าง'}`}
       style={{
-        border: `2px solid ${slot.busy ? UI.busy : UI.free}`,
-        background: slot.busy ? UI.busyBg : '#fff',
+        border: `2px solid ${slot.busy ? UI.busy : UI.navy}`,
+        background: slot.busy ? UI.busyBg : UI.freeFill,
+        boxShadow: slot.busy ? 'none' : `3px 0 0 ${UI.navy}`,
         borderRadius: '12px',
         padding: '8px 10px',
         display: 'flex',
@@ -123,74 +197,44 @@ function Slot({ slot }) {
         minHeight: '44px',
       }}
     >
-      <strong style={{ fontSize: '15px', color: UI.navy }}>{slot.code}</strong>
-      <span style={{ fontSize: '13px', fontWeight: 800, color: slot.busy ? UI.busy : UI.free, whiteSpace: 'nowrap' }}>
+      <strong style={{ fontSize: '15px', color: slot.busy ? UI.busy : UI.navy }}>{slot.code}</strong>
+      <span style={{ fontSize: '13px', fontWeight: 800, color: slot.busy ? UI.busy : UI.navy, whiteSpace: 'nowrap' }}>
         {slot.busy ? '🚗 ไม่ว่าง' : '✓ ว่าง'}
       </span>
     </div>
   );
 }
 
-// ===== หน้าหลักนักศึกษา: ดูที่ว่างแต่ละชั้น (ดูอย่างเดียว) =====
-// onOpenStaff: ปุ่มเจ้าหน้าที่อยู่บน Header ใน App.jsx แล้ว (รับไว้ให้เข้ากันได้กับของเดิม)
-// eslint-disable-next-line no-unused-vars
-export function OverviewPage({ floors, isLiveDb, onOpenStaff, onBack }) {
-  const [selectedId, setSelectedId] = useState(null);
+const freeOf = (f) => f.total - f.occupied;
 
-  const totalSlots = floors.reduce((s, f) => s + f.total, 0);
-  const totalFree = totalSlots - floors.reduce((s, f) => s + f.occupied, 0);
-  const selected = floors.find((f) => f.id === selectedId) || floors[0];
-  // แนะนำอัตโนมัติ (กฎง่ายๆ ไม่ใช่ AI): โซนที่ว่างมากที่สุดตอนนี้
-  // จุดเชื่อมต่อ Gemini API (อนาคต): วิเคราะห์ช่วงเวลาพีคเพื่อแนะนำแม่นขึ้น
-  const best = floors.reduce((a, f) => (f.total - f.occupied > a.total - a.occupied ? f : a), floors[0]);
-
-  if (!selected) return null;
-  const free = selected.total - selected.occupied;
+// ===== ส่วนกลาง: เลือกชั้น + ผังช่องจอด (ใช้ทั้งหน้านักศึกษาและเจ้าหน้าที่) =====
+function FloorBoard({ floors, selected, onSelect }) {
   const { left, right } = buildSlots(selected);
   const rows = Math.max(left.length, right.length);
 
   return (
-    <div style={{ display: 'grid', gap: '14px' }}>
-      {/* แถบบน: ย้อนกลับ + สถานะการเชื่อมต่อ */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-        {onBack ? (
-          <button onClick={onBack} aria-label="ย้อนกลับ" style={{ ...card, boxShadow: 'none', borderRadius: '12px', padding: '6px 12px', fontSize: '16px', fontWeight: 700, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}>
-            ‹ กลับ
-          </button>
-        ) : <span />}
-        <span style={{ fontSize: '13px', fontWeight: 700, color: isLiveDb ? UI.free : UI.gray }}>
-          {isLiveDb ? '● อัปเดตสด (Realtime)' : '○ ข้อมูลตัวอย่าง (ยังไม่ต่อ DB)'}
-        </span>
-      </div>
-
-      {/* สรุปรวม + แนะนำ */}
-      <div style={{ ...card, padding: '16px', display: 'grid', gap: '10px' }}>
-        <div style={{ fontSize: '15px', color: UI.gray, fontWeight: 600 }}>ว่างทั้งอาคารตอนนี้</div>
-        <div style={{ fontSize: '40px', fontWeight: 800, color: UI.navy, lineHeight: 1 }}>
-          {totalFree} <span style={{ fontSize: '18px', color: UI.gray, fontWeight: 600 }}>/ {totalSlots} ช่อง</span>
-        </div>
-        {best && best.total - best.occupied > 0 && (
-          <button
-            onClick={() => setSelectedId(best.id)}
-            style={{ background: UI.freeBg, border: `2px solid ${UI.free}`, borderRadius: '12px', padding: '10px 12px', textAlign: 'left', fontSize: '15px', fontWeight: 700, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}
-          >
-            💡 แนะนำ: <span style={{ color: UI.free }}>{best.name}</span> ว่างมากที่สุด ({best.total - best.occupied} ช่อง) — แตะเพื่อดู
-          </button>
-        )}
-      </div>
-
-      {/* เลือกชั้น */}
+    <>
       <div style={{ ...card, padding: '14px', display: 'grid', gap: '10px' }}>
-        <div style={{ fontSize: '15px', fontWeight: 700, color: UI.orange }}>เลือกดูจำนวนที่ว่างแต่ละชั้น</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+          <div>
+            <strong style={{ fontSize: '20px', color: UI.navy, display: 'block' }}>อาคารจอดรถหลัก · {selected.name}</strong>
+            <span style={{ fontSize: '14px', color: UI.gray }}>{selected.sub_label} · ว่าง {freeOf(selected)} / {selected.total} ช่อง</span>
+          </div>
+          <span style={{ background: UI.navy, color: '#fff', borderRadius: '10px', padding: '4px 10px', fontSize: '13px', fontWeight: 800, whiteSpace: 'nowrap' }}>
+            ว่าง {freeOf(selected)} / {selected.total}
+          </span>
+        </div>
+        <div style={{ borderTop: `1px solid ${UI.line}`, paddingTop: '10px', fontSize: '15px', fontWeight: 700, color: UI.orange }}>
+          เลือกดูจำนวนที่ว่างแต่ละชั้น
+        </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
           {floors.map((f) => {
-            const fFree = f.total - f.occupied;
             const active = f.id === selected.id;
-            const full = fFree <= 0;
+            const full = freeOf(f) <= 0;
             return (
               <button
                 key={f.id}
-                onClick={() => setSelectedId(f.id)}
+                onClick={() => onSelect(f.id)}
                 aria-pressed={active}
                 style={{
                   background: active ? UI.orange : '#fff',
@@ -205,7 +249,7 @@ export function OverviewPage({ floors, isLiveDb, onOpenStaff, onBack }) {
               >
                 <div style={{ fontSize: '16px', fontWeight: 800 }}>{f.name}</div>
                 <div style={{ fontSize: '13px', fontWeight: 700, color: active ? '#fff' : full ? UI.busy : UI.free }}>
-                  {full ? '🚗 เต็ม' : `✓ ว่าง ${fFree}`}
+                  {full ? '🚗 เต็ม' : `✓ ว่าง ${freeOf(f)}`}
                 </div>
               </button>
             );
@@ -213,42 +257,89 @@ export function OverviewPage({ floors, isLiveDb, onOpenStaff, onBack }) {
         </div>
       </div>
 
-      {/* ผังช่องจอด */}
       <div style={{ ...card, padding: '14px', display: 'grid', gap: '10px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-          <strong style={{ fontSize: '18px', color: UI.navy }}>{selected.name} · {selected.sub_label}</strong>
-          <span style={{ fontSize: '12px', color: UI.gray, background: '#F1F4F8', borderRadius: '8px', padding: '3px 8px' }}>โหมดดูอย่างเดียว</span>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: UI.gray, border: `1px solid ${UI.line}`, background: '#F6F7F9', borderRadius: '8px', padding: '4px 10px' }}>
+            โหมดดูที่ว่าง (View-Only)
+          </span>
+          <div style={{ display: 'flex', gap: '12px', fontSize: '13px', fontWeight: 800 }}>
+            <span style={{ color: UI.free }}>✓ ว่าง</span>
+            <span style={{ color: UI.busy }}>🚗 ไม่ว่าง</span>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: '14px', fontSize: '13px', fontWeight: 700 }}>
-          <span style={{ color: UI.free }}>✓ ว่าง</span>
-          <span style={{ color: UI.busy }}>🚗 ไม่ว่าง</span>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 70px 1fr', gap: '6px', fontSize: '14px', fontWeight: 800, textAlign: 'center' }}>
+          <div style={{ border: `2px solid ${UI.line}`, borderRadius: '10px', padding: '6px' }}>แถวซ้าย (A)</div>
+          <div style={{ background: UI.navy, color: '#fff', borderRadius: '10px', padding: '6px 0', fontSize: '13px' }}>เลนกลาง</div>
+          <div style={{ border: `2px solid ${UI.line}`, borderRadius: '10px', padding: '6px' }}>แถวขวา (B)</div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 36px 1fr', gap: '6px', fontSize: '13px', fontWeight: 700, textAlign: 'center' }}>
-          <div style={{ background: '#F1F4F8', borderRadius: '10px', padding: '6px' }}>แถวซ้าย (A)</div>
-          <div style={{ background: UI.navy, color: '#fff', borderRadius: '10px', padding: '6px 0', fontSize: '11px' }}>เลน</div>
-          <div style={{ background: '#F1F4F8', borderRadius: '10px', padding: '6px' }}>แถวขวา (B)</div>
-        </div>
-        <div style={{ maxHeight: '380px', overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 36px 1fr', gap: '6px', paddingRight: '2px' }}>
+        <div style={{ maxHeight: '380px', overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 70px 1fr', gap: '6px', paddingRight: '2px' }}>
           {Array.from({ length: rows }, (_, i) => (
             <div key={i} style={{ display: 'contents' }}>
               {left[i] ? <Slot slot={left[i]} /> : <div />}
-              <div style={{ borderLeft: `2px dashed ${UI.line}`, borderRight: `2px dashed ${UI.line}`, background: UI.cream }} />
+              <div style={{ borderLeft: `2px dashed ${UI.line}`, borderRight: `2px dashed ${UI.line}`, background: UI.cream, display: 'grid', placeItems: 'center', fontSize: '11px', color: UI.gray }}>
+                เลนช่อง {i + 1}
+              </div>
               {right[i] ? <Slot slot={right[i]} /> : <div />}
             </div>
           ))}
         </div>
       </div>
+    </>
+  );
+}
 
-      {/* แถบสรุปชั้นที่เลือก */}
-      <div style={{ ...card, padding: '12px 14px', display: 'grid', gridTemplateColumns: '1fr 1fr', textAlign: 'center' }}>
-        <div>
-          <div style={{ fontSize: '13px', color: UI.gray }}>ชั้นที่กำลังดู</div>
-          <strong style={{ fontSize: '18px', color: UI.navy }}>{selected.name}</strong>
+// ===== หน้าหลักนักศึกษา: ดูที่ว่างแต่ละชั้น (ดูอย่างเดียว) =====
+// onOpenStaff / onBack รับไว้ให้เข้ากันได้กับของเดิม (ปุ่มย้อนกลับอยู่บน Header ใน App.jsx แล้ว)
+// eslint-disable-next-line no-unused-vars
+export function OverviewPage({ floors, isLiveDb, onOpenStaff, onBack }) {
+  const [selectedId, setSelectedId] = useState(null);
+
+  const totalSlots = floors.reduce((s, f) => s + f.total, 0);
+  const totalFree = totalSlots - floors.reduce((s, f) => s + f.occupied, 0);
+  const selected = floors.find((f) => f.id === selectedId) || floors[0];
+  // แนะนำอัตโนมัติ (กฎง่ายๆ ไม่ใช่ AI): โซนที่ว่างมากที่สุดตอนนี้
+  // จุดเชื่อมต่อ Gemini API (อนาคต): วิเคราะห์ช่วงเวลาพีคเพื่อแนะนำแม่นขึ้น
+  const best = floors.reduce((a, f) => (freeOf(f) > freeOf(a) ? f : a), floors[0]);
+
+  if (!selected) return null;
+  const free = freeOf(selected);
+
+  return (
+    <div style={{ display: 'grid', gap: '14px' }}>
+      <div style={{ ...card, padding: '14px 16px', display: 'grid', gap: '10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontSize: '14px', color: UI.gray, fontWeight: 600 }}>ว่างทั้งอาคารตอนนี้</div>
+            <div style={{ fontSize: '38px', fontWeight: 800, color: UI.navy, lineHeight: 1.1 }}>
+              {totalFree} <span style={{ fontSize: '17px', color: UI.gray, fontWeight: 600 }}>/ {totalSlots} ช่อง</span>
+            </div>
+          </div>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: isLiveDb ? UI.free : UI.gray }}>
+            {isLiveDb ? '● อัปเดตสด (Realtime)' : '○ ข้อมูลตัวอย่าง'}
+          </span>
         </div>
-        <div style={{ borderLeft: `2px solid ${UI.line}` }}>
-          <div style={{ fontSize: '13px', color: UI.gray }}>จำนวนที่ว่าง</div>
-          <strong style={{ fontSize: '20px', color: free > 0 ? UI.free : UI.busy }}>
-            {free > 0 ? `✓ ${free} / ${selected.total} ช่อง` : '🚗 เต็ม'}
+        {best && freeOf(best) > 0 && (
+          <button
+            onClick={() => setSelectedId(best.id)}
+            style={{ background: '#ECFDF5', border: `2px solid ${UI.free}`, borderRadius: '12px', padding: '10px 12px', textAlign: 'left', fontSize: '15px', fontWeight: 700, color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}
+          >
+            💡 แนะนำ: <span style={{ color: UI.free }}>{best.name}</span> ว่างมากที่สุด ({freeOf(best)} ช่อง) — แตะเพื่อดู
+          </button>
+        )}
+      </div>
+
+      <FloorBoard floors={floors} selected={selected} onSelect={setSelectedId} />
+
+      {/* แถบสรุปชั้นที่เลือก (พื้นเข้มตามภาพ UI) */}
+      <div style={{ background: UI.navy, borderRadius: '16px', padding: '12px 14px', display: 'grid', gridTemplateColumns: '1fr 1fr', textAlign: 'center', color: '#fff' }}>
+        <div>
+          <div style={{ fontSize: '13px', color: '#CBD5E1' }}>ชั้นที่กำลังดู :</div>
+          <strong style={{ fontSize: '18px', color: UI.yellow }}>{selected.name}</strong>
+        </div>
+        <div style={{ borderLeft: '1px solid #475569' }}>
+          <div style={{ fontSize: '13px', color: '#CBD5E1' }}>จำนวนที่ว่าง :</div>
+          <strong style={{ fontSize: '20px', color: free > 0 ? '#34D399' : '#FB7185' }}>
+            {free > 0 ? `✓ ว่าง ${free} / ${selected.total} ช่อง` : '🚗 เต็ม'}
           </strong>
         </div>
       </div>
@@ -368,155 +459,108 @@ export function QrFloorPage({ floor, onSubmitParking, onBackOverview }) {
   );
 }
 
-export function StaffPage({ staff, onLogin, onLogout, logs, onVerify, onSendReport, onResetAll, report, onBackOverview }) {
-  const [staffId, setStaffId] = useState('KBU-SEC-01');
-  const [pin, setPin] = useState('1234');
-  const [err, setErr] = useState('');
+
+// ===== หน้าระบบปฏิบัติการเจ้าหน้าที่ =====
+// (ล็อกอินผ่าน StaffLoginModal แล้วจึงเข้ามาหน้านี้)
+export function StaffPage({ staff, onLogout, floors = [], logs, onVerify, onSendReport, onResetAll, report, onRequestLogin }) {
   const [shift, setShift] = useState(SHIFTS[1]);
+  const [selectedId, setSelectedId] = useState(null);
 
   if (!staff) {
-    const submitLogin = (e) => {
-      e.preventDefault();
-      const found = STAFF_USERS.find((u) => u.id === staffId.trim() && u.pin === pin.trim());
-      if (!found) {
-        setErr('รหัสหรือ PIN ไม่ถูกต้อง (ลอง KBU-SEC-01 / 1234)');
-        return;
-      }
-      setErr('');
-      onLogin(found);
-    };
-
     return (
-      <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '16px', display: 'grid', gap: '12px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ margin: 0, fontSize: '17px' }}>เข้าสู่ระบบเจ้าหน้าที่</h2>
-          <button
-            onClick={onBackOverview}
-            style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '9px', padding: '6px 10px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
-          >
-            ← กลับเว็บรวม
-          </button>
-        </div>
-
-        <form onSubmit={submitLogin} style={{ display: 'grid', gap: '10px' }}>
-          <input
-            type="text"
-            value={staffId}
-            onChange={(e) => setStaffId(e.target.value)}
-            placeholder="รหัสเจ้าหน้าที่"
-            style={{ padding: '12px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '14px' }}
-          />
-          <input
-            type="password"
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            placeholder="รหัส PIN"
-            style={{ padding: '12px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '14px' }}
-          />
-          {err && <div style={{ color: '#dc2626', fontSize: '12px', fontWeight: '700' }}>{err}</div>}
-          <button
-            type="submit"
-            style={{ background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '12px', padding: '12px', fontWeight: '800', fontSize: '14px', cursor: 'pointer' }}
-          >
-            เข้าสู่ระบบ
-          </button>
-        </form>
+      <div style={{ ...card, padding: '18px', display: 'grid', gap: '12px', textAlign: 'center' }}>
+        <strong style={{ fontSize: '18px' }}>กรุณาลงทะเบียนเจ้าหน้าที่ก่อน</strong>
+        <button onClick={onRequestLogin} style={{ ...card, boxShadow: `3px 3px 0 ${UI.navy}`, background: UI.yellow, padding: '12px', fontWeight: 800, fontSize: '16px', color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}>
+          🛡️ ลงทะเบียนสำหรับเจ้าหน้าที่
+        </button>
       </div>
     );
   }
 
+  const selected = floors.find((f) => f.id === selectedId) || floors[0];
+  const totalSlots = floors.reduce((s, f) => s + f.total, 0);
+  const totalFree = totalSlots - floors.reduce((s, f) => s + f.occupied, 0);
+  const pending = logs.filter((l) => l.status === 'PENDING').length;
+
+  const stat = { background: UI.cream, border: `1px solid ${UI.line}`, borderRadius: '12px', padding: '10px', textAlign: 'center' };
+  const smallBtn = { borderRadius: '10px', padding: '10px', fontSize: '14px', fontWeight: 800, cursor: 'pointer', fontFamily: UI.font };
+
   return (
-    <div style={{ display: 'grid', gap: '12px' }}>
-      <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '14px', display: 'grid', gap: '10px' }}>
+    <div style={{ display: 'grid', gap: '14px' }}>
+      {/* ข้อมูลเจ้าหน้าที่ + สรุป */}
+      <div style={{ ...card, boxShadow: `4px 4px 0 ${UI.orange}`, padding: '14px', display: 'grid', gap: '10px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-          <div>
-            <div style={{ fontSize: '11px', color: '#64748b' }}>เจ้าหน้าที่ผู้ตรวจรอบ (เฉพาะเจ้าหน้าที่เห็น Log)</div>
-            <strong style={{ fontSize: '14px' }}>{staff.name}</strong>
+          <strong style={{ fontSize: '17px' }}><span style={{ color: UI.freeFill }}>●</span> {staff.name}</strong>
+          <button onClick={onLogout} style={{ background: UI.busy, color: '#fff', border: `2px solid ${UI.navy}`, borderRadius: '10px', padding: '6px 12px', fontSize: '14px', fontWeight: 800, cursor: 'pointer', fontFamily: UI.font }}>
+            ออกเวร
+          </button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', borderTop: `1px solid ${UI.line}`, paddingTop: '10px' }}>
+          <div style={stat}>
+            <div style={{ fontSize: '13px', color: UI.gray }}>ที่ว่างทั้งอาคาร</div>
+            <strong style={{ fontSize: '20px', color: UI.free }}>{totalFree} ช่อง</strong>
           </div>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <button onClick={onBackOverview} style={{ padding: '7px 10px', borderRadius: '9px', border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}>
-              เว็บรวม
-            </button>
-            <button onClick={onLogout} style={{ padding: '7px 10px', borderRadius: '9px', border: 'none', background: '#fee2e2', color: '#b91c1c', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>
-              ออก
-            </button>
+          <div style={stat}>
+            <div style={{ fontSize: '13px', color: UI.gray }}>รายการรอตรวจ</div>
+            <strong style={{ fontSize: '20px', color: pending > 0 ? UI.orange : UI.navy }}>{pending} รายการ</strong>
           </div>
         </div>
+      </div>
 
-        <select
-          value={shift}
-          onChange={(e) => setShift(e.target.value)}
-          style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#ffffff' }}
-        >
+      {selected && <FloorBoard floors={floors} selected={selected} onSelect={setSelectedId} />}
+
+      {/* รอบเดินตรวจ + รายการเข้า-ออก (เชื่อม Supabase: ตาราง parking_logs) */}
+      <div style={{ ...card, padding: '14px', display: 'grid', gap: '10px' }}>
+        <strong style={{ fontSize: '17px' }}>รอบเดินตรวจและรายการเข้า-ออก</strong>
+        <select value={shift} onChange={(e) => setShift(e.target.value)} style={{ ...inputStyle, fontSize: '15px' }}>
           {SHIFTS.map((s) => (
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
-
-        <button
-          onClick={onResetAll}
-          style={{ background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '8px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
-        >
+        <button onClick={onResetAll} style={{ ...smallBtn, background: '#F6F7F9', color: UI.navy, border: `1px solid ${UI.line}`, fontSize: '13px' }}>
           ล้าง Log และรีเซ็ตยอดจอดเริ่มต้น (สำหรับเริ่มเทสใหม่)
         </button>
+
+        {logs.length === 0 ? (
+          <div style={{ background: UI.cream, borderRadius: '12px', padding: '14px', fontSize: '14px', color: UI.gray, textAlign: 'center' }}>
+            ยังไม่มีรายการเข้า-ออก (ลองสแกน QR ชั้นใดชั้นหนึ่งเพื่อบันทึกข้อมูลจริง)
+          </div>
+        ) : (
+          logs.map((item) => {
+            const st = item.status === 'MATCH'
+              ? { text: '✓ ตรงตามจริง', color: UI.free }
+              : item.status === 'MISMATCH'
+                ? { text: '✕ ไม่ตรง / ผิดระเบียบ', color: UI.busy }
+                : { text: '⏳ รอเดินตรวจ', color: UI.orange };
+            return (
+              <div key={item.id} style={{ border: `2px solid ${UI.line}`, borderRadius: '14px', padding: '12px', display: 'grid', gap: '6px', fontSize: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                  <strong>{item.plate} · {item.action === 'IN' ? 'เข้าจอด' : 'ออก'}</strong>
+                  <span style={{ fontSize: '13px', color: UI.gray }}>{item.time} น.</span>
+                </div>
+                <div style={{ fontSize: '13px', color: UI.gray }}>{item.floor_name} ({item.vehicle_type})</div>
+                <div style={{ fontWeight: 800, color: st.color }}>ผลตรวจ: {st.text}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button onClick={() => onVerify(item.id, 'MATCH')} style={{ ...smallBtn, background: '#ECFDF5', color: UI.free, border: `2px solid ${UI.free}` }}>
+                    ✓ ตรงจริง
+                  </button>
+                  <button onClick={() => onVerify(item.id, 'MISMATCH')} style={{ ...smallBtn, background: UI.busyBg, color: UI.busy, border: `2px solid ${UI.busy}` }}>
+                    ✕ ไม่ตรง
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
       </div>
 
-      {logs.length === 0 ? (
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', fontSize: '13px', color: '#64748b', textAlign: 'center' }}>
-          ยังไม่มีรายการเข้า-ออกในระบบ (ลองสแกน QR ชั้นใดชั้นหนึ่งเพื่อบันทึกข้อมูลจริง)
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px' }}>
-          {logs.map((item) => (
-            <div
-              key={item.id}
-              style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '14px',
-                padding: '12px',
-                display: 'grid',
-                gap: '8px',
-                fontSize: '13px',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong>{item.plate} · {item.action === 'IN' ? 'เข้าจอด' : 'ออก'}</strong>
-                <span style={{ fontSize: '11px', color: '#64748b' }}>{item.time} น.</span>
-              </div>
-              <div style={{ fontSize: '12px', color: '#475569' }}>{item.floor_name} ({item.vehicle_type})</div>
-              <div style={{ fontSize: '12px', fontWeight: '700' }}>
-                ผลตรวจ: {item.status === 'MATCH' ? 'ตรงตามจริง' : item.status === 'MISMATCH' ? 'ไม่ตรง / ผิดระเบียบ' : 'รอเดินตรวจ'}
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <button
-                  onClick={() => onVerify(item.id, 'MATCH')}
-                  style={{ background: '#dcfce7', color: '#15803d', border: '1px solid #86efac', borderRadius: '10px', padding: '9px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' }}
-                >
-                  ตรงจริง
-                </button>
-                <button
-                  onClick={() => onVerify(item.id, 'MISMATCH')}
-                  style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', borderRadius: '10px', padding: '9px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' }}
-                >
-                  ไม่ตรง
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <button
-        onClick={() => onSendReport(shift)}
-        style={{ background: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '12px', padding: '13px', fontWeight: '800', fontSize: '14px', cursor: 'pointer' }}
-      >
-        ส่งข้อมูลสรุปรอบตรวจให้หัวหน้างาน
+      <button onClick={() => onSendReport(shift)} style={{ ...card, boxShadow: `3px 3px 0 ${UI.navy}`, background: UI.yellow, padding: '14px', fontWeight: 800, fontSize: '16px', color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}>
+        📤 ส่งข้อมูลสรุปรอบตรวจให้หัวหน้างาน
       </button>
 
       {report && (
-        <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '14px', padding: '12px', fontSize: '12px', color: '#1e3a8a', display: 'grid', gap: '4px' }}>
-          <strong>ส่งรายงานให้หัวหน้างานแล้ว ({report.time} น.)</strong>
+        <div style={{ ...card, boxShadow: 'none', background: '#ECFDF5', borderColor: UI.free, padding: '12px', fontSize: '14px', display: 'grid', gap: '4px' }}>
+          <strong style={{ color: UI.free }}>✓ ส่งรายงานให้หัวหน้างานแล้ว ({report.time} น.)</strong>
           <div>ผู้ส่ง: {report.staffName}</div>
           <div>รอบ: {report.shift}</div>
           <div>ยอดจอด: {report.parkingSummary}</div>
