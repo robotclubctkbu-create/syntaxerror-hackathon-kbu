@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_FLOORS, supabase } from './data';
-import { OverviewPage, QrFloorPage, StaffPage } from './ViewPages';
+import { LandingPage, OverviewPage, QrFloorPage, StaffPage, UI } from './ViewPages';
 
 function getFloorFromQuery() {
   const params = new URLSearchParams(window.location.search);
   return params.get('floor');
 }
 
-const FLOOR_ORDER = ['F1', 'F2', 'F3A', 'F3B', 'F4', 'F5', 'F6'];
+// ลำดับชั้นตาม data.js (แก้ที่ data.js ที่เดียว)
+const FLOOR_ORDER = DEFAULT_FLOORS.map((f) => f.id);
 
 function sortFloors(list) {
   return [...list].sort((a, b) => FLOOR_ORDER.indexOf(a.id) - FLOOR_ORDER.indexOf(b.id));
@@ -20,6 +21,8 @@ export default function App() {
   const [showStaff, setShowStaff] = useState(false);
   const [staff, setStaff] = useState(null);
   const [report, setReport] = useState(null);
+  // หน้าแรก (Landing): ถ้าเปิดจาก QR ข้ามหน้าแรกไปเลย
+  const [entered, setEntered] = useState(() => Boolean(getFloorFromQuery()));
 
   const fetchAllData = async () => {
     if (!supabase) return;
@@ -71,6 +74,7 @@ export default function App() {
     window.history.pushState({}, '', url);
     setQrFloorId(null);
     setShowStaff(false);
+    setEntered(true);
   };
 
   const handleSubmitParking = async ({ floorId: targetId, plate, type, action }) => {
@@ -149,13 +153,23 @@ export default function App() {
   const currentFloor = qrFloorId ? floors.find((f) => f.id === qrFloorId) || null : null;
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0f172a', fontFamily: 'sans-serif', color: '#0f172a', display: 'flex', justifyContent: 'center' }}>
-      <div style={{ width: '100%', maxWidth: '420px', minHeight: '100vh', background: '#f8fafc' }}>
-        <header style={{ position: 'sticky', top: 0, zIndex: 10, background: '#0f172a', color: '#ffffff', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b' }}>
-          <strong style={{ fontSize: '15px', cursor: 'pointer' }} onClick={backToOverview}>KBU Smart Parking</strong>
-          <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: '600' }}>
-            {qrFloorId ? `QR ${qrFloorId}` : showStaff ? 'Staff' : 'Mobile'}
-          </span>
+    <div style={{ minHeight: '100vh', background: '#EDE6DC', fontFamily: UI.font, color: UI.navy, display: 'flex', justifyContent: 'center', padding: '16px 10px' }}>
+      {/* ฟอนต์ Prompt จาก Google Fonts (ถ้าไม่มีเน็ตจะใช้ฟอนต์สำรอง) */}
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700;800&display=swap" />
+      <div style={{ width: '100%', maxWidth: '560px', minHeight: 'calc(100vh - 32px)', background: UI.cream, border: `2px solid ${UI.navy}`, borderRadius: '24px', boxShadow: `6px 6px 0 ${UI.navy}`, overflow: 'hidden' }}>
+        <header style={{ position: 'sticky', top: 0, zIndex: 10, background: '#ffffff', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', borderBottom: `2px solid ${UI.navy}` }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }} onClick={backToOverview}>
+            <span style={{ width: '36px', height: '36px', borderRadius: '10px', background: UI.orange, color: '#fff', border: `2px solid ${UI.navy}`, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '18px' }}>P</span>
+            <div>
+              <strong style={{ fontSize: '17px', display: 'block', lineHeight: 1.2 }}>KBU Smart Parking</strong>
+              <span style={{ fontSize: '12px', color: UI.gray }}>{qrFloorId ? `QR ${qrFloorId}` : showStaff ? 'เจ้าหน้าที่' : 'อาคารจอดรถหลัก'}</span>
+            </div>
+          </div>
+          {!showStaff && !qrFloorId && (
+            <button onClick={() => setShowStaff(true)} style={{ background: UI.navy, color: '#fff', border: 'none', borderRadius: '999px', padding: '8px 14px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', boxShadow: `3px 3px 0 ${UI.orange}`, fontFamily: UI.font, whiteSpace: 'nowrap' }}>
+              🛡️ เจ้าหน้าที่
+            </button>
+          )}
         </header>
 
         <main style={{ padding: '12px' }}>
@@ -173,11 +187,14 @@ export default function App() {
               onBackOverview={backToOverview}
               onResetAll={handleResetAll}
             />
+          ) : !entered ? (
+            <LandingPage onEnter={() => setEntered(true)} onOpenStaff={() => setShowStaff(true)} />
           ) : (
             <OverviewPage
               floors={floors}
               isLiveDb={Boolean(supabase)}
               onOpenStaff={() => setShowStaff(true)}
+              onBack={() => setEntered(false)}
             />
           )}
         </main>
