@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SHIFTS, STAFF_USERS } from './data';
+import { STAFF_USERS } from './data';
 
 // ===== ธีมสี (ตามภาพทีม UI) =====
 // ว่าง = เขียว + ✓ + คำว่า "ว่าง" | ไม่ว่าง = แดง + 🚗 + คำว่า "ไม่ว่าง"
@@ -12,7 +12,8 @@ export const UI = {
   free: '#059669', // ข้อความ "ว่าง"
   freeFill: '#10B981', // พื้นช่องว่าง
   busy: '#E11D48', // ข้อความ "ไม่ว่าง"
-  busyBg: '#FFE4E6', // พื้นช่องไม่ว่าง
+  busyBg: '#FFE4E6', // พื้นช่องไม่ว่าง (สีอ่อน)
+  freeBg: '#D1FAE5', // พื้นช่องว่าง (สีอ่อน)
   gray: '#5B6573',
   line: '#D9DEE5',
   font: "'Kanit', 'Leelawadee UI', 'Segoe UI', sans-serif",
@@ -147,10 +148,11 @@ export function StaffLoginModal({ onClose, onLogin }) {
   );
 }
 
-// ===== สร้างผังช่องจอดจาก "จำนวนคัน" =====
-// Database เก็บแค่ total/occupied ต่อโซน จึงสุ่มลำดับช่องแบบคงที่ (seed จากรหัสโซน)
-// แล้วระบาย occupied ช่องแรกเป็น "ไม่ว่าง" → รถเข้า +1 จะมีช่องเปลี่ยนสีเพิ่มทีละ 1 ช่อง
-// จุดเชื่อมต่อ Supabase (อนาคต): ถ้ามีตาราง slots รายช่อง ให้ใช้ข้อมูลจริงแทนฟังก์ชันนี้
+// ===== ผังช่องจอด: สร้างจาก "จำนวนคัน" + จำทะเบียนรายช่อง =====
+// Database เก็บแค่ total/occupied ต่อโซน และทะเบียนอยู่ใน parking_logs (ไม่ได้ผูกกับช่อง)
+// จึงจัดลำดับช่องแบบคงที่ (seed จากรหัสโซน) แล้วระบาย occupied ช่องแรกเป็น "ไม่ว่าง"
+// ทะเบียนรายช่องจำไว้ในหน้าเว็บ (slotMap ใน App.jsx) ส่วนยอดจอด/รายการเข้า-ออกบันทึกลง Supabase จริง
+// จุดเชื่อมต่อ Supabase (อนาคต): สร้างตาราง slots (code, floor_id, plate) แทน slotMap
 function seedOrder(seedText, n) {
   let h = 0;
   for (const c of seedText) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -166,51 +168,101 @@ function seedOrder(seedText, n) {
   return arr;
 }
 
-function buildSlots(floor) {
-  const total = Math.max(0, floor.total);
-  const used = Math.min(Math.max(0, floor.occupied), total);
-  const busySet = new Set(seedOrder(floor.id, total).slice(0, used));
-  const half = Math.ceil(total / 2);
+function slotCode(floor, i, half) {
   const tag = floor.id.replace(/^F/, '');
-  const slots = Array.from({ length: total }, (_, i) => ({
-    code: i < half ? `${tag}-A${i + 1}` : `${tag}-B${i - half + 1}`,
-    busy: busySet.has(i),
-  }));
-  return { left: slots.slice(0, half), right: slots.slice(half) };
+  return i < half ? `${tag}-A${i + 1}` : `${tag}-B${i - half + 1}`;
 }
 
-// ช่องจอด 1 ช่อง: สี + ไอคอน + ข้อความ
-function Slot({ slot }) {
+// คืนรายการช่องทั้งหมดของชั้น [{ code, busy, plate, logId }]
+export function resolveSlots(floor, logs = [], slotMap = {}) {
+  const total = Math.max(0, floor.total);
+  const used = Math.min(Math.max(0, floor.occupied), total);
+  const order = seedOrder(floor.id, total);
+  const half = Math.ceil(total / 2);
+  // ทะเบียนจากรายการ "เข้าจอด" ของชั้นนี้ (ใหม่สุดก่อน)
+  const inLogs = logs.filter((l) => l.floor_id === floor.id && l.action === 'IN');
+
+  const saved = slotMap[floor.id];
+  let slots;
+  if (saved && saved.length === total) {
+    slots = saved.map((s) => ({ ...s }));
+  } else {
+    slots = Array.from({ length: total }, (_, i) => ({ code: slotCode(floor, i, half), busy: false, plate: null, logId: null }));
+  }
+
+  // ปรับให้จำนวนช่องไม่ว่างตรงกับยอดจริงใน DB (เช่นมีคนสแกน QR จากมือถืออีกเครื่อง)
+  let busyCount = slots.filter((s) => s.busy).length;
+  const usedLogIds = new Set(slots.map((s) => s.logId).filter(Boolean));
+  const freeLogs = inLogs.filter((l) => !usedLogIds.has(l.id));
+  for (const idx of order) {
+    if (busyCount >= used) break;
+    if (!slots[idx].busy) {
+      const lg = freeLogs.shift();
+      slots[idx] = { ...slots[idx], busy: true, plate: lg ? lg.plate : null, logId: lg ? lg.id : null };
+      busyCount++;
+    }
+  }
+  for (const idx of [...order].reverse()) {
+    if (busyCount <= used) break;
+    if (slots[idx].busy) {
+      slots[idx] = { ...slots[idx], busy: false, plate: null, logId: null };
+      busyCount--;
+    }
+  }
+  return slots;
+}
+
+// ช่องจอด 1 ช่อง: พื้นสีอ่อน + ขอบสี + ไอคอน + ข้อความ
+function Slot({ slot, showPlate, onClick }) {
+  const c = slot.busy
+    ? { bg: UI.busyBg, line: UI.busy, text: '#BE123C' }
+    : { bg: UI.freeBg, line: UI.freeFill, text: UI.free };
+  const Tag = onClick ? 'button' : 'div';
   return (
-    <div
+    <Tag
+      onClick={onClick}
       aria-label={`${slot.code} ${slot.busy ? 'ไม่ว่าง' : 'ว่าง'}`}
       style={{
-        border: `2px solid ${slot.busy ? UI.busy : UI.navy}`,
-        background: slot.busy ? UI.busyBg : UI.freeFill,
-        boxShadow: slot.busy ? 'none' : `3px 0 0 ${UI.navy}`,
+        border: `2px solid ${c.line}`,
+        background: c.bg,
         borderRadius: '12px',
         padding: '8px 10px',
         display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: '6px',
-        minHeight: '44px',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        gap: '2px',
+        minHeight: '46px',
+        height: 'auto',
+        width: '100%',
+        boxSizing: 'border-box',
+        textAlign: 'left',
+        cursor: onClick ? 'pointer' : 'default',
+        boxShadow: onClick ? `2px 2px 0 ${c.line}` : 'none',
+        fontFamily: UI.font,
       }}
     >
-      <strong style={{ fontSize: '15px', color: slot.busy ? UI.busy : UI.navy }}>{slot.code}</strong>
-      <span style={{ fontSize: '13px', fontWeight: 800, color: slot.busy ? UI.busy : UI.navy, whiteSpace: 'nowrap' }}>
-        {slot.busy ? '🚗 ไม่ว่าง' : '✓ ว่าง'}
-      </span>
-    </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+        <strong style={{ fontSize: '15px', color: UI.navy }}>{slot.code}</strong>
+        <span style={{ fontSize: '13px', fontWeight: 800, color: c.text, whiteSpace: 'nowrap' }}>
+          {slot.busy ? '🚗 ไม่ว่าง' : '✓ ว่าง'}
+        </span>
+      </div>
+      {showPlate && slot.busy && (
+        <span style={{ fontSize: '12px', fontWeight: 700, color: c.text }}>{slot.plate || 'ไม่ระบุทะเบียน'}</span>
+      )}
+    </Tag>
   );
 }
 
 const freeOf = (f) => f.total - f.occupied;
 
 // ===== ส่วนกลาง: เลือกชั้น + ผังช่องจอด (ใช้ทั้งหน้านักศึกษาและเจ้าหน้าที่) =====
-function FloorBoard({ floors, selected, onSelect }) {
-  const { left, right } = buildSlots(selected);
+function FloorBoard({ floors, selected, onSelect, slots, showPlate = false, editMode = false, onToggleEdit, onSlotClick }) {
+  const half = Math.ceil(slots.length / 2);
+  const left = slots.slice(0, half);
+  const right = slots.slice(half);
   const rows = Math.max(left.length, right.length);
+  const clickFor = (s) => (editMode && onSlotClick ? () => onSlotClick(s) : undefined);
 
   return (
     <>
@@ -259,9 +311,20 @@ function FloorBoard({ floors, selected, onSelect }) {
 
       <div style={{ ...card, padding: '14px', display: 'grid', gap: '10px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-          <span style={{ fontSize: '13px', fontWeight: 700, color: UI.gray, border: `1px solid ${UI.line}`, background: '#F6F7F9', borderRadius: '8px', padding: '4px 10px' }}>
-            โหมดดูที่ว่าง (View-Only)
-          </span>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '13px', fontWeight: 700, color: UI.gray, border: `1px solid ${UI.line}`, background: '#F6F7F9', borderRadius: '8px', padding: '4px 10px' }}>
+              {editMode ? 'โหมดแก้ไข: แตะช่องเพื่อแก้' : 'โหมดดูที่ว่าง (View-Only)'}
+            </span>
+            {onToggleEdit && (
+              <button
+                onClick={onToggleEdit}
+                aria-pressed={editMode}
+                style={{ fontSize: '13px', fontWeight: 800, color: UI.navy, background: editMode ? '#fff' : UI.yellow, border: `2px solid ${UI.navy}`, borderRadius: '8px', padding: '3px 10px', cursor: 'pointer', fontFamily: UI.font }}
+              >
+                {editMode ? '✓ เสร็จสิ้น' : '✏️ แก้ไขสถานะ'}
+              </button>
+            )}
+          </div>
           <div style={{ display: 'flex', gap: '12px', fontSize: '13px', fontWeight: 800 }}>
             <span style={{ color: UI.free }}>✓ ว่าง</span>
             <span style={{ color: UI.busy }}>🚗 ไม่ว่าง</span>
@@ -275,11 +338,11 @@ function FloorBoard({ floors, selected, onSelect }) {
         <div style={{ maxHeight: '380px', overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 70px 1fr', gap: '6px', paddingRight: '2px' }}>
           {Array.from({ length: rows }, (_, i) => (
             <div key={i} style={{ display: 'contents' }}>
-              {left[i] ? <Slot slot={left[i]} /> : <div />}
+              {left[i] ? <Slot slot={left[i]} showPlate={showPlate} onClick={clickFor(left[i])} /> : <div />}
               <div style={{ borderLeft: `2px dashed ${UI.line}`, borderRight: `2px dashed ${UI.line}`, background: UI.cream, display: 'grid', placeItems: 'center', fontSize: '11px', color: UI.gray }}>
                 เลนช่อง {i + 1}
               </div>
-              {right[i] ? <Slot slot={right[i]} /> : <div />}
+              {right[i] ? <Slot slot={right[i]} showPlate={showPlate} onClick={clickFor(right[i])} /> : <div />}
             </div>
           ))}
         </div>
@@ -291,7 +354,7 @@ function FloorBoard({ floors, selected, onSelect }) {
 // ===== หน้าหลักนักศึกษา: ดูที่ว่างแต่ละชั้น (ดูอย่างเดียว) =====
 // onOpenStaff / onBack รับไว้ให้เข้ากันได้กับของเดิม (ปุ่มย้อนกลับอยู่บน Header ใน App.jsx แล้ว)
 // eslint-disable-next-line no-unused-vars
-export function OverviewPage({ floors, isLiveDb, onOpenStaff, onBack }) {
+export function OverviewPage({ floors, isLiveDb, onOpenStaff, onBack, logs = [], slotMap = {} }) {
   const [selectedId, setSelectedId] = useState(null);
 
   const totalSlots = floors.reduce((s, f) => s + f.total, 0);
@@ -328,7 +391,7 @@ export function OverviewPage({ floors, isLiveDb, onOpenStaff, onBack }) {
         )}
       </div>
 
-      <FloorBoard floors={floors} selected={selected} onSelect={setSelectedId} />
+      <FloorBoard floors={floors} selected={selected} onSelect={setSelectedId} slots={resolveSlots(selected, logs, slotMap)} />
 
       {/* แถบสรุปชั้นที่เลือก (พื้นเข้มตามภาพ UI) */}
       <div style={{ background: UI.navy, borderRadius: '16px', padding: '12px 14px', display: 'grid', gridTemplateColumns: '1fr 1fr', textAlign: 'center', color: '#fff' }}>
@@ -460,11 +523,66 @@ export function QrFloorPage({ floor, onSubmitParking, onBackOverview }) {
 }
 
 
+
+// ===== ป๊อปอัปแก้ไขช่องจอด (เจ้าหน้าที่) =====
+function SlotEditModal({ slot, busyWork, onClose, onSavePlate, onDelete, onAdd }) {
+  const [plate, setPlate] = useState(slot.plate || '');
+  const clean = plate.trim().toUpperCase();
+  const btn = { ...card, boxShadow: `3px 3px 0 ${UI.navy}`, padding: '12px', fontSize: '15px', fontWeight: 800, color: UI.navy, cursor: busyWork ? 'wait' : 'pointer', fontFamily: UI.font };
+
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(30,42,58,0.55)', display: 'grid', placeItems: 'center', padding: '16px' }}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`แก้ไขช่อง ${slot.code}`}
+        onClick={(e) => e.stopPropagation()}
+        style={{ ...card, boxShadow: `6px 6px 0 ${UI.orange}`, width: '100%', maxWidth: '400px', padding: '16px', display: 'grid', gap: '12px', fontFamily: UI.font, textAlign: 'left' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ flex: 1 }}>
+            <strong style={{ fontSize: '20px', color: UI.navy, display: 'block' }}>ช่องจอด {slot.code}</strong>
+            <span style={{ fontSize: '14px', fontWeight: 700, color: slot.busy ? UI.busy : UI.free }}>
+              สถานะ: {slot.busy ? '🚗 ไม่ว่าง' : '✓ ว่าง'}
+            </span>
+          </div>
+          <button onClick={onClose} aria-label="ปิด" style={{ ...card, boxShadow: 'none', borderRadius: '10px', width: '38px', height: '38px', fontSize: '18px', fontWeight: 800, color: UI.navy, cursor: 'pointer' }}>
+            ✕
+          </button>
+        </div>
+
+        <label style={{ display: 'grid', gap: '6px', fontSize: '14px', fontWeight: 700, color: UI.navy }}>
+          เลขทะเบียนรถ (ตามจริง)
+          <input value={plate} onChange={(e) => setPlate(e.target.value)} placeholder="เช่น 1กข 4521" style={inputStyle} autoFocus />
+        </label>
+
+        {slot.busy ? (
+          <>
+            <button disabled={busyWork || !clean} onClick={() => onSavePlate(clean)} style={{ ...btn, background: UI.yellow, opacity: clean ? 1 : 0.6 }}>
+              ✏️ บันทึกทะเบียนที่แก้ไข
+            </button>
+            <button disabled={busyWork} onClick={onDelete} style={{ ...btn, background: UI.busyBg, color: '#BE123C', borderColor: UI.busy, boxShadow: `3px 3px 0 ${UI.busy}` }}>
+              🗑️ ลบข้อมูล / คืนเป็นช่องว่าง
+            </button>
+          </>
+        ) : (
+          <button disabled={busyWork || !clean} onClick={() => onAdd(clean)} style={{ ...btn, background: UI.yellow, opacity: clean ? 1 : 0.6 }}>
+            🚗 บันทึกว่ามีรถจอดช่องนี้
+          </button>
+        )}
+        <div style={{ fontSize: '12px', color: UI.gray }}>การเปลี่ยนสถานะจะอัปเดตยอดจอดของชั้นนี้ให้ทุกหน้าจอทันที</div>
+      </div>
+    </div>
+  );
+}
+
 // ===== หน้าระบบปฏิบัติการเจ้าหน้าที่ =====
 // (ล็อกอินผ่าน StaffLoginModal แล้วจึงเข้ามาหน้านี้)
-export function StaffPage({ staff, onLogout, floors = [], logs, onVerify, onSendReport, onResetAll, report, onRequestLogin }) {
-  const [shift, setShift] = useState(SHIFTS[1]);
+export function StaffPage({ staff, onLogout, floors = [], logs = [], slotMap = {}, onSlotMapChange, onSubmitParking, onEditPlate, onToast, onRequestLogin }) {
   const [selectedId, setSelectedId] = useState(null);
+  const [editMode, setEditMode] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [busyWork, setBusyWork] = useState(false);
 
   if (!staff) {
     return (
@@ -478,12 +596,60 @@ export function StaffPage({ staff, onLogout, floors = [], logs, onVerify, onSend
   }
 
   const selected = floors.find((f) => f.id === selectedId) || floors[0];
+  const slots = selected ? resolveSlots(selected, logs, slotMap) : [];
   const totalSlots = floors.reduce((s, f) => s + f.total, 0);
   const totalFree = totalSlots - floors.reduce((s, f) => s + f.occupied, 0);
-  const pending = logs.filter((l) => l.status === 'PENDING').length;
+  const totalBusy = totalSlots - totalFree;
+
+  const toast = (t) => onToast && onToast(t);
+  const replaceSlot = (code, patch) => slots.map((s) => (s.code === code ? { ...s, ...patch } : s));
+
+  // แก้ทะเบียน: จำในหน้าเว็บ + ถ้าช่องนี้ผูกกับรายการใน DB ให้อัปเดตใน Supabase ด้วย
+  const savePlate = async (plate) => {
+    setBusyWork(true);
+    onSlotMapChange(selected.id, replaceSlot(editing.code, { plate }));
+    if (editing.logId && onEditPlate) {
+      const res = await onEditPlate(editing.logId, plate);
+      if (res && res.error) toast('⚠️ ' + res.error);
+    }
+    setBusyWork(false);
+    setEditing(null);
+    toast(`แก้ไขทะเบียนช่อง ${editing.code} เป็น ${plate} แล้ว`);
+  };
+
+  // ลบ/คืนช่องว่าง: บันทึก "นำรถออก" ลง Supabase (ยอดจอด -1 + เก็บประวัติ)
+  const deleteSlot = async () => {
+    setBusyWork(true);
+    const before = slots;
+    onSlotMapChange(selected.id, replaceSlot(editing.code, { busy: false, plate: null, logId: null }));
+    const res = await onSubmitParking({ floorId: selected.id, plate: editing.plate || editing.code, type: 'รถยนต์', action: 'OUT' });
+    setBusyWork(false);
+    if (res && res.error) {
+      onSlotMapChange(selected.id, before);
+      toast('⚠️ ' + res.error);
+      return;
+    }
+    setEditing(null);
+    toast(`คืนช่อง ${editing.code} เป็นช่องว่างแล้ว`);
+  };
+
+  // ช่องว่าง → บันทึกว่ามีรถจอด: บันทึก "เข้าจอด" ลง Supabase (ยอดจอด +1)
+  const addCar = async (plate) => {
+    setBusyWork(true);
+    const before = slots;
+    onSlotMapChange(selected.id, replaceSlot(editing.code, { busy: true, plate, logId: null }));
+    const res = await onSubmitParking({ floorId: selected.id, plate, type: 'รถยนต์', action: 'IN' });
+    setBusyWork(false);
+    if (res && res.error) {
+      onSlotMapChange(selected.id, before);
+      toast('⚠️ ' + res.error);
+      return;
+    }
+    setEditing(null);
+    toast(`บันทึกรถ ${plate} ที่ช่อง ${editing.code} แล้ว`);
+  };
 
   const stat = { background: UI.cream, border: `1px solid ${UI.line}`, borderRadius: '12px', padding: '10px', textAlign: 'center' };
-  const smallBtn = { borderRadius: '10px', padding: '10px', fontSize: '14px', fontWeight: 800, cursor: 'pointer', fontFamily: UI.font };
 
   return (
     <div style={{ display: 'grid', gap: '14px' }}>
@@ -501,71 +667,35 @@ export function StaffPage({ staff, onLogout, floors = [], logs, onVerify, onSend
             <strong style={{ fontSize: '20px', color: UI.free }}>{totalFree} ช่อง</strong>
           </div>
           <div style={stat}>
-            <div style={{ fontSize: '13px', color: UI.gray }}>รายการรอตรวจ</div>
-            <strong style={{ fontSize: '20px', color: pending > 0 ? UI.orange : UI.navy }}>{pending} รายการ</strong>
+            <div style={{ fontSize: '13px', color: UI.gray }}>จอดอยู่ทั้งอาคาร</div>
+            <strong style={{ fontSize: '20px', color: UI.busy }}>{totalBusy} คัน</strong>
           </div>
         </div>
       </div>
 
-      {selected && <FloorBoard floors={floors} selected={selected} onSelect={setSelectedId} />}
+      {selected && (
+        <FloorBoard
+          floors={floors}
+          selected={selected}
+          onSelect={setSelectedId}
+          slots={slots}
+          showPlate
+          editMode={editMode}
+          onToggleEdit={() => setEditMode((v) => !v)}
+          onSlotClick={setEditing}
+        />
+      )}
 
-      {/* รอบเดินตรวจ + รายการเข้า-ออก (เชื่อม Supabase: ตาราง parking_logs) */}
-      <div style={{ ...card, padding: '14px', display: 'grid', gap: '10px' }}>
-        <strong style={{ fontSize: '17px' }}>รอบเดินตรวจและรายการเข้า-ออก</strong>
-        <select value={shift} onChange={(e) => setShift(e.target.value)} style={{ ...inputStyle, fontSize: '15px' }}>
-          {SHIFTS.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
-        <button onClick={onResetAll} style={{ ...smallBtn, background: '#F6F7F9', color: UI.navy, border: `1px solid ${UI.line}`, fontSize: '13px' }}>
-          ล้าง Log และรีเซ็ตยอดจอดเริ่มต้น (สำหรับเริ่มเทสใหม่)
-        </button>
-
-        {logs.length === 0 ? (
-          <div style={{ background: UI.cream, borderRadius: '12px', padding: '14px', fontSize: '14px', color: UI.gray, textAlign: 'center' }}>
-            ยังไม่มีรายการเข้า-ออก (ลองสแกน QR ชั้นใดชั้นหนึ่งเพื่อบันทึกข้อมูลจริง)
-          </div>
-        ) : (
-          logs.map((item) => {
-            const st = item.status === 'MATCH'
-              ? { text: '✓ ตรงตามจริง', color: UI.free }
-              : item.status === 'MISMATCH'
-                ? { text: '✕ ไม่ตรง / ผิดระเบียบ', color: UI.busy }
-                : { text: '⏳ รอเดินตรวจ', color: UI.orange };
-            return (
-              <div key={item.id} style={{ border: `2px solid ${UI.line}`, borderRadius: '14px', padding: '12px', display: 'grid', gap: '6px', fontSize: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-                  <strong>{item.plate} · {item.action === 'IN' ? 'เข้าจอด' : 'ออก'}</strong>
-                  <span style={{ fontSize: '13px', color: UI.gray }}>{item.time} น.</span>
-                </div>
-                <div style={{ fontSize: '13px', color: UI.gray }}>{item.floor_name} ({item.vehicle_type})</div>
-                <div style={{ fontWeight: 800, color: st.color }}>ผลตรวจ: {st.text}</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  <button onClick={() => onVerify(item.id, 'MATCH')} style={{ ...smallBtn, background: '#ECFDF5', color: UI.free, border: `2px solid ${UI.free}` }}>
-                    ✓ ตรงจริง
-                  </button>
-                  <button onClick={() => onVerify(item.id, 'MISMATCH')} style={{ ...smallBtn, background: UI.busyBg, color: UI.busy, border: `2px solid ${UI.busy}` }}>
-                    ✕ ไม่ตรง
-                  </button>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-
-      <button onClick={() => onSendReport(shift)} style={{ ...card, boxShadow: `3px 3px 0 ${UI.navy}`, background: UI.yellow, padding: '14px', fontWeight: 800, fontSize: '16px', color: UI.navy, cursor: 'pointer', fontFamily: UI.font }}>
-        📤 ส่งข้อมูลสรุปรอบตรวจให้หัวหน้างาน
-      </button>
-
-      {report && (
-        <div style={{ ...card, boxShadow: 'none', background: '#ECFDF5', borderColor: UI.free, padding: '12px', fontSize: '14px', display: 'grid', gap: '4px' }}>
-          <strong style={{ color: UI.free }}>✓ ส่งรายงานให้หัวหน้างานแล้ว ({report.time} น.)</strong>
-          <div>ผู้ส่ง: {report.staffName}</div>
-          <div>รอบ: {report.shift}</div>
-          <div>ยอดจอด: {report.parkingSummary}</div>
-          <div>ผลตรวจ: {report.auditSummary}</div>
-        </div>
+      {editing && (
+        <SlotEditModal
+          key={editing.code}
+          slot={editing}
+          busyWork={busyWork}
+          onClose={() => !busyWork && setEditing(null)}
+          onSavePlate={savePlate}
+          onDelete={deleteSlot}
+          onAdd={addCar}
+        />
       )}
     </div>
   );

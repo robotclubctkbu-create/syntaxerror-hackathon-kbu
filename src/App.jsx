@@ -26,6 +26,9 @@ export default function App() {
   // ป๊อปอัปลงทะเบียนเจ้าหน้าที่ + แจ้งเตือนสั้นๆ (Toast)
   const [loginOpen, setLoginOpen] = useState(false);
   const [toast, setToast] = useState('');
+  // ทะเบียนรายช่องที่เจ้าหน้าที่แก้ไข (จำในหน้าเว็บ) { floorId: [ { code, busy, plate, logId } ] }
+  const [slotMap, setSlotMap] = useState({});
+  const updateSlotMap = (floorId, slots) => setSlotMap((m) => ({ ...m, [floorId]: slots }));
 
   const showToast = (text) => {
     setToast(text);
@@ -148,6 +151,15 @@ export default function App() {
     return { text: `${action === 'IN' ? 'บันทึกเข้าจอด' : 'บันทึกนำรถออก'} ${cleanPlate} ที่ ${target.name} สำเร็จ` };
   };
 
+  // เจ้าหน้าที่แก้เลขทะเบียนให้ตรงตามจริง (อัปเดตตาราง parking_logs ใน Supabase)
+  const handleEditPlate = async (logId, plate) => {
+    if (!supabase) return { error: 'ยังไม่ได้ตั้งค่า Supabase ในไฟล์ .env' };
+    const { error } = await supabase.from('parking_logs').update({ plate }).eq('id', logId);
+    if (error) return { error: 'แก้ไขทะเบียนไม่สำเร็จ: ' + error.message };
+    await fetchAllData();
+    return {};
+  };
+
   const handleVerify = async (id, status) => {
     if (!supabase) return;
     await supabase.from('parking_logs').update({ status }).eq('id', id);
@@ -212,10 +224,15 @@ export default function App() {
               onRequestLogin={() => setLoginOpen(true)}
               onLogout={() => { setStaff(null); setReport(null); setShowStaff(false); showToast('ออกเวรเรียบร้อย'); }}
               logs={logs}
+              slotMap={slotMap}
+              onSlotMapChange={updateSlotMap}
+              onSubmitParking={handleSubmitParking}
+              onEditPlate={handleEditPlate}
+              onToast={showToast}
+              // ส่วนรายงาน/ตรวจ Log ตัดออกจากหน้าจอแล้ว (handler ยังอยู่ให้ใช้ต่อได้)
               onVerify={handleVerify}
               onSendReport={handleSendReport}
               report={report}
-              onBackOverview={backToOverview}
               onResetAll={handleResetAll}
             />
           ) : !entered ? (
@@ -225,6 +242,8 @@ export default function App() {
               floors={floors}
               isLiveDb={Boolean(supabase)}
               onOpenStaff={openStaff}
+              logs={logs}
+              slotMap={slotMap}
             />
           )}
         </main>
