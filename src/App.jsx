@@ -62,7 +62,7 @@ export default function App() {
       ? 'ระบบปฏิบัติการเจ้าหน้าที่'
       : entered
         ? 'ดูที่ว่างแต่ละชั้น'
-        : 'KBU Smart Parking';
+        : 'KBU Parking';
   const onLanding = !qrFloorId && !showStaff && !entered;
 
   const fetchAllData = useCallback(async () => {
@@ -352,12 +352,12 @@ export default function App() {
   const currentFloor = qrFloorId ? floors.find((f) => f.id === qrFloorId) || null : null;
 
   return (
-    <div style={{ colorScheme: 'light', textAlign: 'left', minHeight: '100vh', background: '#EDE6DC', fontFamily: UI.font, color: UI.navy, display: 'flex', justifyContent: 'center', padding: '16px 10px' }}>
+    <div style={{ colorScheme: 'light', textAlign: 'left', height: '100dvh', boxSizing: 'border-box', background: '#EDE6DC', fontFamily: UI.font, color: UI.navy, display: 'flex', justifyContent: 'center', padding: '10px 8px' }}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap" />
       {/* ให้หัวข้อ ปุ่ม และช่องกรอกใช้ฟอนต์ Kanit เดียวกันทั้งเว็บ (index.css ตั้ง h1/h2 เป็นฟอนต์อื่น) */}
       <style>{'h1, h2, h3, h4, strong, button, input, select, textarea { font-family: inherit; } h1, h2 { letter-spacing: normal; }'}</style>
-      <div style={{ width: '100%', maxWidth: '560px', minHeight: 'calc(100vh - 32px)', background: UI.cream, border: `2px solid ${UI.navy}`, borderRadius: '24px', boxShadow: `6px 6px 0 ${UI.navy}`, overflow: 'hidden' }}>
-        <header style={{ position: 'sticky', top: 0, zIndex: 10, background: '#ffffff', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '10px', borderBottom: `2px solid ${UI.navy}` }}>
+      <div style={{ width: '100%', maxWidth: '560px', height: '100%', display: 'flex', flexDirection: 'column', background: UI.cream, border: `2px solid ${UI.navy}`, borderRadius: '24px', boxShadow: `6px 6px 0 ${UI.navy}`, overflow: 'hidden' }}>
+        <header style={{ flexShrink: 0, zIndex: 10, background: '#ffffff', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '10px', borderBottom: `2px solid ${UI.navy}` }}>
           {onLanding ? (
             <span style={{ width: '38px', height: '38px', borderRadius: '10px', background: UI.orange, color: '#fff', border: `2px solid ${UI.navy}`, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '18px' }}>P</span>
           ) : (
@@ -369,7 +369,7 @@ export default function App() {
           </div>
         </header>
 
-        <main style={{ padding: '12px' }}>
+        <main style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '10px', display: 'flex', flexDirection: 'column' }}>
           {qrFloorId ? (
             <QrFloorPage
               floor={currentFloor}
