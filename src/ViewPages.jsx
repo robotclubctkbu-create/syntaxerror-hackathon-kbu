@@ -1037,14 +1037,14 @@ function ReportModal({ onClose, onLoadDay, onClearLogs }) {
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 1fr', gap: '6px', flexShrink: 0 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px', flexShrink: 0 }}>
           <label style={{ display: 'grid', gap: '3px', fontSize: '12px', fontWeight: 700, color: UI.navy }}>
             วันที่
-            <input type="date" value={date} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ ...inputStyle, padding: '7px 8px', fontSize: '14px' }} />
+            <input type="date" value={date} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ ...inputStyle, width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '7px 8px', fontSize: '14px' }} />
           </label>
           <label style={{ display: 'grid', gap: '3px', fontSize: '12px', fontWeight: 700, color: UI.navy }}>
             ชั้น
-            <select value={floorFilter} onChange={(e) => setFloorFilter(e.target.value)} style={{ ...inputStyle, padding: '7px 8px', fontSize: '14px' }}>
+            <select value={floorFilter} onChange={(e) => setFloorFilter(e.target.value)} style={{ ...inputStyle, width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '7px 8px', fontSize: '14px' }}>
               <option value="ALL">ทุกชั้น</option>
               {['F3A','F3B','F4A','F4B','F5A','F5B','F6A','F6B'].map((id) => (
                 <option key={id} value={id}>{id.replace('F', 'ชั้น ')}</option>
@@ -1054,12 +1054,12 @@ function ReportModal({ onClose, onLoadDay, onClearLogs }) {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px', flexShrink: 0 }}>
-          <select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} aria-label="กรองสถานะรถ" style={{ ...inputStyle, padding: '7px 8px', fontSize: '14px' }}>
+          <select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} aria-label="กรองสถานะรถ" style={{ ...inputStyle, width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '7px 8px', fontSize: '14px' }}>
             <option value="ALL">ทุกสถานะ</option>
             <option value="IN">ยังจอดอยู่</option>
             <option value="OUT">นำออกแล้ว</option>
           </select>
-          <input value={plateFilter} onChange={(e) => setPlateFilter(e.target.value)} placeholder="ค้นหาเลขทะเบียน" style={{ ...inputStyle, padding: '7px 10px', fontSize: '14px' }} />
+          <input value={plateFilter} onChange={(e) => setPlateFilter(e.target.value)} placeholder="ค้นหาเลขทะเบียน" style={{ ...inputStyle, width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '7px 10px', fontSize: '14px' }} />
         </div>
         {clearError && (
           <div style={{ color: UI.busy, background: '#FFF1F2', border: `1px solid ${UI.busy}`, borderRadius: '8px', padding: '6px 8px', fontSize: '12px', flexShrink: 0 }}>
