@@ -1,10 +1,10 @@
-# KBU Smart Parking
+# KBU Parking
 
 ## English
 
 ### 1. Project Overview
 
-**KBU Smart Parking** is a responsive parking-management web application for a multi-floor building. It gives users a real-time overview of parking availability and provides floor-specific QR entry pages for recording vehicle entry and exit.
+**KBU Parking** is a responsive parking-management web application for a multi-floor building. It gives users a real-time overview of parking availability and provides floor-specific QR entry pages for recording vehicle entry and exit.
 
 The application is designed for a main parking building divided into eight zones:
 
@@ -458,7 +458,7 @@ The QR page reads the `floor` value and loads the matching floor. If an unknown 
 
 ### 1. ภาพรวมโครงการ
 
-**KBU Smart Parking** คือเว็บแอปพลิเคชันสำหรับจัดการที่จอดรถอเนกประสงค์ในอาคารหลายชั้น ใช้สำหรับแสดงจำนวนที่ว่างแบบเรียลไทม์ บันทึกรถเข้าและรถออก และให้เจ้าหน้าที่จัดการช่องจอดผ่านหน้าจอระบบปฏิบัติการ
+**KBU Parking** คือเว็บแอปพลิเคชันสำหรับจัดการที่จอดรถอเนกประสงค์ในอาคารหลายชั้น ใช้สำหรับแสดงจำนวนที่ว่างแบบเรียลไทม์ บันทึกรถเข้าและรถออก และให้เจ้าหน้าที่จัดการช่องจอดผ่านหน้าจอระบบปฏิบัติการ
 
 ระบบรองรับอาคารจอดรถ 8 โซน ดังนี้:
 
